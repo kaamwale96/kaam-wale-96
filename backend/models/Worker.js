@@ -6,6 +6,7 @@ const workerSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true, maxlength: 60 },
     phone: { type: String, required: true, unique: true, match: [PHONE_RE, "Sahi 10 digit mobile number daalein"] },
     headline: { type: String, trim: true, maxlength: 80 },
+    photo: { url: String, publicId: String },
     categories: [{ type: mongoose.Schema.Types.ObjectId, ref: "Category" }],
     townId: { type: mongoose.Schema.Types.ObjectId, ref: "Town", required: true },
     areaId: { type: mongoose.Schema.Types.ObjectId, ref: "Area" },
@@ -21,9 +22,10 @@ const workerSchema = new mongoose.Schema(
       coordinates: { type: [Number], default: undefined },
     },
 
-    status: { type: String, enum: ["pending", "approved", "rejected", "banned"], default: "pending" },
+    status: { type: String, enum: ["pending", "approved", "rejected", "banned", "removed"], default: "pending" },
     banReason: { type: String, maxlength: 200 },
     bannedAt: { type: Date },
+    removedAt: { type: Date },
     source: { type: String, enum: ["manual", "self-registered"], default: "manual" },
     consent: { type: Boolean, required: true },
 

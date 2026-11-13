@@ -1,27 +1,39 @@
-import publicRoutes from "./routes/public.js";
-import adminRoutes from "./routes/admin.js";
 import express from "express";
 import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
+import publicRoutes from "./routes/public.js";
+import adminRoutes from "./routes/admin.js";
 
 dotenv.config();
 
 const app = express();
+app.set("trust proxy", 1); // Render ke peeche rate limit sahi chalne ke liye
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL }));
 app.use(express.json({ limit: "100kb" }));
-app.set("trust proxy", 1); // Render ke peeche rate limit sahi chalne ke liye
-app.use("/api", publicRoutes);
-app.use("/api/admin", adminRoutes);
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ msg: "Kuch gadbad ho gayi, thodi der baad try karein" });
-});
 
 app.get("/api/health", (req, res) => {
   res.json({ ok: true, app: "KaamWale96" });
+});
+
+app.use("/api", publicRoutes);
+app.use("/api/admin", adminRoutes);
+
+// Jo API exist nahi karti
+app.use("/api", (req, res) => res.status(404).json({ msg: "Ye API nahi mili" }));
+
+// Koi bhi error aaye to server band nahi hoga (Express 5 async errors khud yahan bhejta hai)
+app.use((err, req, res, next) => {
+  if (err.type === "entity.parse.failed") return res.status(400).json({ msg: "Data sahi format me nahi hai" });
+  if (err.code === "LIMIT_FILE_SIZE") return res.status(413).json({ msg: "Photo bahut badi hai" });
+  if (err.name === "CastError") return res.status(404).json({ msg: "Nahi mila" });
+  if (err.name === "ValidationError") {
+    return res.status(400).json({ msg: Object.values(err.errors)[0]?.message || "Details sahi nahi hain" });
+  }
+  console.error(err);
+  res.status(500).json({ msg: "Kuch gadbad ho gayi, thodi der baad try karein" });
 });
 
 const start = async () => {
