@@ -51,3 +51,37 @@ body {
 .act:active { opacity: 0.85; }
 
 .more { display: block; width: 100%; background: #fff; color: #0b6b3a; border: 2px solid #0b6b3a; }
+
+
+
+
+
+
+.form { display: grid; gap: 14px; margin-top: 12px; }
+.lbl { display: block; font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+.input { width: 100%; padding: 12px; font-size: 18px; border: 2px solid #d5d5cb; border-radius: 10px; background: #fff; font-family: inherit; }
+.input:focus { outline: none; border-color: #0b6b3a; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.glabel { font-size: 14px; color: #666; margin: 8px 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 8px 12px; border: 2px solid #d5d5cb; border-radius: 20px; background: #fff; font-size: 16px; font-family: inherit; }
+.chip.on { background: #0b6b3a; border-color: #0b6b3a; color: #fff; }
+.err { color: #b3261e; background: #fdecea; padding: 10px 12px; border-radius: 10px; font-size: 16px; margin-top: 8px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; }
+.check input { width: 22px; height: 22px; margin-top: 3px; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.thanks { text-align: center; padding: 40px 10px; }
+
+.admin-bar { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 10px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 10px; }
+.tab { padding: 8px 12px; border-radius: 20px; border: 2px solid #d5d5cb; background: #fff; font-size: 15px; font-family: inherit; }
+.tab.on { background: #0b6b3a; border-color: #0b6b3a; color: #fff; }
+.search { display: flex; gap: 8px; margin-bottom: 12px; }
+.btn.small { padding: 8px 16px; font-size: 16px; margin-top: 0; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sbtn { padding: 10px 14px; border-radius: 10px; border: 0; font-size: 16px; font-weight: 700; color: #fff; font-family: inherit; text-decoration: none; cursor: pointer; }
+.sbtn.ok { background: #0b6b3a; }
+.sbtn.no { background: #8a8a80; }
+.sbtn.ban { background: #b3261e; }
+.sbtn.alt { background: #fff; color: #0b6b3a; border: 2px solid #0b6b3a; }
+.small { font-size: 14px; color: #666; margin-top: 6px; }

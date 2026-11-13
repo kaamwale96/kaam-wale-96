@@ -6,7 +6,8 @@ import { APP_NAME } from "./config";
 import { t } from "./i18n";
 import Home from "./pages/Home";
 import CategoryPage from "./pages/CategoryPage";
-
+import Join from "./pages/Join";
+import Admin from "./admin/Admin";
 // QR scan track: ?src=sharma-hardware
 function useTrackSource() {
   useEffect(() => {
@@ -33,6 +34,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/kaam/:slug" element={<CategoryPage />} />
+          <Route path="/join" element={<Join />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<p className="msg">पेज नहीं मिला</p>} />
         </Routes>
       </main>
