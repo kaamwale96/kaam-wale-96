@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-
 import { Routes, Route, Link } from "react-router-dom";
 import { api } from "./api";
 import { APP_NAME } from "./config";
@@ -7,7 +6,8 @@ import { t } from "./i18n";
 import Home from "./pages/Home";
 import CategoryPage from "./pages/CategoryPage";
 import Join from "./pages/Join";
-import Admin from "./admin/Admin";
+import Admin from "./pages/Admin";
+
 // QR scan track: ?src=sharma-hardware
 function useTrackSource() {
   useEffect(() => {

@@ -2,167 +2,102 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { DEFAULT_TOWN } from "../config";
 import { t } from "../i18n";
+import { RATE_UNITS } from "../utils/format";
+import CategoryPicker from "./CategoryPicker";
 
-const UNITS = ["per_day", "per_hour", "per_month", "per_visit", "per_job"];
-const EMPTY = {
-  name: "", phone: "", headline: "", areaId: "",
-  experience: "", amount: "", unit: "per_day", consent: false, website: "",
-};
+const empty = { name: "", phone: "", headline: "", areaId: "", experience: "", amount: "", unit: "per_day", consent: false, website: "" };
 
-export default function WorkerForm({ onSubmit, showConsent = false }) {
+export default function WorkerForm({ onSubmit, needConsent = true }) {
   const [cats, setCats] = useState([]);
   const [areas, setAreas] = useState([]);
-  const [f, setF] = useState(EMPTY);
-  const [picked, setPicked] = useState([]);
+  const [f, setF] = useState(empty);
+  const [sel, setSel] = useState([]);
   const [unitTouched, setUnitTouched] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    Promise.all([api("/categories"), api(`/areas?town=${DEFAULT_TOWN}`)])
-      .then(([c, a]) => { setCats(c); setAreas(a); })
-      .catch(() => setErr(t("error")));
+    api("/categories").then(setCats).catch(() => {});
+    api(`/areas?town=${DEFAULT_TOWN}`).then(setAreas).catch(() => {});
   }, []);
 
-  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
-  const toggle = (slug) => {
-    let next;
-    if (picked.includes(slug)) next = picked.filter((s) => s !== slug);
-    else {
-      if (picked.length >= 5) return;
-      next = [...picked, slug];
-    }
-    setPicked(next);
-    // pehle chune kaam ka default rate unit (jaise tuition = per month)
-    if (!unitTouched && next.length) {
-      const first = cats.find((c) => c.slug === next[0]);
-      if (first) setF((p) => ({ ...p, unit: first.defaultRateUnit }));
-    }
+  const pickCats = (slugs) => {
+    setSel(slugs);
+    // pehle chune hue kaam ke hisaab se rate ki unit apne aap lag jaye (tuition = per month)
+    const first = cats.find((c) => c.slug === slugs[0]);
+    if (first && !unitTouched) setF((x) => ({ ...x, unit: first.defaultRateUnit }));
   };
-
-  const groups = [];
-  cats.forEach((c) => {
-    let g = groups.find((x) => x.slug === c.group.slug);
-    if (!g) groups.push((g = { slug: c.group.slug, name: c.group.name_hi, items: [] }));
-    g.items.push(c);
-  });
 
   const submit = async (e) => {
     e.preventDefault();
     setErr("");
     if (!f.name.trim()) return setErr(t("errName"));
     if (!/^[6-9]\d{9}$/.test(f.phone)) return setErr(t("errPhone"));
-    if (picked.length === 0) return setErr(t("errWork"));
-    if (showConsent && !f.consent) return setErr(t("errConsent"));
+    if (sel.length === 0) return setErr(t("errCat"));
+    if (needConsent && !f.consent) return setErr(t("errConsent"));
 
-    const body = { name: f.name.trim(), phone: f.phone, categories: picked, website: f.website };
-    if (f.headline.trim()) body.headline = f.headline.trim();
-    if (f.areaId) body.areaId = f.areaId;
-    if (f.experience) body.experience = Number(f.experience);
-    if (f.amount) body.rate = { amount: Number(f.amount), unit: f.unit };
-    if (showConsent) body.consent = true;
+    const payload = {
+      name: f.name.trim(),
+      phone: f.phone,
+      headline: f.headline.trim(),
+      categories: sel,
+      areaId: f.areaId || undefined,
+      experience: f.experience ? Number(f.experience) : undefined,
+      rate: f.amount ? { amount: Number(f.amount), unit: f.unit } : undefined,
+      consent: needConsent ? f.consent : true,
+      website: f.website, // chhupa honeypot
+    };
 
     setBusy(true);
     try {
-      await onSubmit(body);
-      setF(EMPTY);
-      setPicked([]);
+      await onSubmit(payload);
+      setF(empty);
+      setSel([]);
       setUnitTouched(false);
-    } catch (ex) {
-      setErr(
-        ex.message === "Failed to fetch" ? t("errNet")
-        : ex.message === "error" ? t("error")
-        : ex.message
-      );
+    } catch (e2) {
+      setErr(e2.message === "error" ? t("error") : e2.message);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <form className="form" onSubmit={submit} noValidate>
-      <div>
-        <label className="lbl">{t("fName")}</label>
-        <input className="input" value={f.name} onChange={set("name")} maxLength={60} autoComplete="name" />
-      </div>
+    <form className="form" onSubmit={submit}>
+      <label>{t("fName")}<input value={f.name} onChange={set("name")} maxLength={60} /></label>
+      <label>{t("fPhone")}<input value={f.phone} onChange={set("phone")} inputMode="numeric" maxLength={10} /></label>
+      <label>{t("fHeadline")}<input value={f.headline} onChange={set("headline")} maxLength={80} /></label>
 
-      <div>
-        <label className="lbl">{t("fPhone")}</label>
-        <input
-          className="input" inputMode="numeric" maxLength={10} value={f.phone}
-          onChange={(e) => setF((p) => ({ ...p, phone: e.target.value.replace(/\D/g, "") }))}
-        />
-      </div>
+      <p className="lbl">{t("fCategory")}</p>
+      <CategoryPicker categories={cats} selected={sel} onChange={pickCats} />
 
-      <div>
-        <label className="lbl">{t("fWork")}</label>
-        {groups.map((g) => (
-          <div key={g.slug}>
-            <p className="glabel">{g.name}</p>
-            <div className="chips">
-              {g.items.map((c) => (
-                <button
-                  type="button" key={c.slug}
-                  className={`chip ${picked.includes(c.slug) ? "on" : ""}`}
-                  onClick={() => toggle(c.slug)}
-                >
-                  {c.icon} {c.name_hi}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div>
-        <label className="lbl">{t("fHeadline")}</label>
-        <input className="input" value={f.headline} onChange={set("headline")} maxLength={80} placeholder={t("fHeadlineHint")} />
-      </div>
-
-      <div>
-        <label className="lbl">{t("fArea")}</label>
-        <select className="input" value={f.areaId} onChange={set("areaId")}>
-          <option value="">{t("fAreaAny")}</option>
+      <label>{t("fArea")}
+        <select value={f.areaId} onChange={set("areaId")}>
+          <option value="">{t("fAreaPick")}</option>
           {areas.map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}
         </select>
-      </div>
+      </label>
 
-      <div className="row2">
-        <div>
-          <label className="lbl">{t("fExp")}</label>
-          <input className="input" type="number" inputMode="numeric" min="0" max="60" value={f.experience} onChange={set("experience")} />
-        </div>
-        <div>
-          <label className="lbl">{t("fRate")}</label>
-          <input className="input" type="number" inputMode="numeric" min="0" max="1000000" placeholder="₹" value={f.amount} onChange={set("amount")} />
-        </div>
-      </div>
+      <label>{t("fExp")}<input value={f.experience} onChange={set("experience")} inputMode="numeric" maxLength={2} /></label>
 
-      <div>
-        <select
-          className="input" value={f.unit}
-          onChange={(e) => { setUnitTouched(true); setF((p) => ({ ...p, unit: e.target.value })); }}
-        >
-          {UNITS.map((u) => <option key={u} value={u}>{t(u)}</option>)}
+      <p className="lbl">{t("fRate")}</p>
+      <div className="row">
+        <input placeholder="₹" value={f.amount} onChange={set("amount")} inputMode="numeric" maxLength={7} />
+        <select value={f.unit} onChange={(e) => { setUnitTouched(true); set("unit")(e); }}>
+          {RATE_UNITS.map((u) => <option key={u} value={u}>{t(u)}</option>)}
         </select>
       </div>
 
       {/* honeypot: insaan ko dikhta nahi, bots bhar dete hain */}
-      <div className="hp" aria-hidden="true">
-        <input tabIndex={-1} autoComplete="off" value={f.website} onChange={set("website")} />
-      </div>
+      <input className="hp" tabIndex={-1} autoComplete="off" value={f.website} onChange={set("website")} aria-hidden="true" />
 
-      {showConsent && (
-        <label className="check">
-          <input type="checkbox" checked={f.consent} onChange={(e) => setF((p) => ({ ...p, consent: e.target.checked }))} />
-          <span>{t("fConsent")}</span>
-        </label>
+      {needConsent && (
+        <label className="check"><input type="checkbox" checked={f.consent} onChange={set("consent")} /> {t("fConsent")}</label>
       )}
 
       {err && <p className="err">{err}</p>}
-
-      <button className="btn" disabled={busy}>{busy ? t("fSending") : t("fSubmit")}</button>
+      <button className="btn full" disabled={busy}>{busy ? t("sending") : t("submit")}</button>
     </form>
   );
 }

@@ -9,3 +9,4 @@ export const telLink = (phone) => `tel:+91${phone}`;
 
 export const waLink = (phone, message) =>
   `https://wa.me/91${phone}?text=${encodeURIComponent(message)}`;
+export const RATE_UNITS = ["per_day", "per_hour", "per_month", "per_visit", "per_job"];

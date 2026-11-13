@@ -56,6 +56,7 @@ export default function Home() {
             <p className="note">{t("freeLine")}</p>
 
             <Link className="join" to="/join">{t("joinCta")}</Link>
+            
         </>
     );
 }
