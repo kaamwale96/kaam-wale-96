@@ -1,0 +1,9 @@
+@"
+node_modules
+.env
+.env.*
+!.env.example
+dist
+_old_backup
+"@ | Set-Content -Encoding ascii .gitignoreworkers*.json
+workers*.json

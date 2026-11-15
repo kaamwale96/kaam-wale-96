@@ -1,0 +1,230 @@
+/* Customer ka design. Sab kuch .cx ke andar hai, isliye admin page par koi asar nahi. */
+.shell.cx {
+  --bg: #f4f7f3;
+  --surface: #fff;
+  --ink: #1b2a22;
+  --muted: #5a6a60;
+  --line: #dfe7e1;
+  --green: #0b6b3a;
+  --green-d: #07502b;
+  --wa: #17a34a;
+  --gold: #f2a900;
+  --gold-l: #fff4d6;
+  --danger: #b3261e;
+  --r-lg: 20px;
+  --r-md: 14px;
+
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100vh;
+  font-family: "Mukta", "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.cx :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.cx .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Header ---------- */
+.cx .app { max-width: 720px; padding: 0 14px 48px; }
+.cx .top {
+  background: var(--green);
+  color: #fff;
+  margin: 0 -14px 16px;
+  padding: 18px 18px 22px;
+  border-radius: 0 0 26px 26px;
+}
+.cx .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 22px; font-weight: 800; text-decoration: none; }
+.cx .logo { width: 38px; height: 38px; border-radius: 12px; background: var(--gold); display: grid; place-items: center; font-size: 20px; }
+.cx .top p { color: #d3eddc; font-size: 15px; margin-top: 6px; }
+
+/* ---------- Title, search ---------- */
+.cx .title { font-size: 28px; line-height: 1.25; font-weight: 800; margin: 6px 0 12px; }
+.cx .search {
+  width: 100%;
+  padding: 13px 16px;
+  font-size: 18px;
+  font-family: inherit;
+  color: inherit;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background-color: #fff;
+}
+.cx .search:focus { outline: none; border-color: var(--green); }
+.cx .big-search {
+  padding-left: 50px;
+  margin: 4px 0 6px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a6a60' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 16px center;
+  background-size: 22px;
+}
+.cx select.search { margin: 4px 0 8px; }
+
+/* ---------- Category tiles ---------- */
+.cx .group { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; color: var(--ink); margin: 26px 0 10px; }
+.cx .group::before { content: ""; width: 6px; height: 22px; border-radius: 3px; background: var(--green); }
+.cx section[data-g="repair"] .group::before { background: #1d5fa8; }
+.cx section[data-g="safai"] .group::before { background: #0f766e; }
+.cx section[data-g="mazdoor"] .group::before { background: #c26a00; }
+.cx section[data-g="padhai"] .group::before { background: #6b3fa0; }
+.cx section[data-g="anya"] .group::before { background: #455a64; }
+
+.cx .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 480px) { .cx .grid { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 680px) { .cx .grid { grid-template-columns: repeat(4, 1fr); } }
+
+.cx .cat {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 112px; padding: 14px 8px;
+  background: #e3f1e8;
+  border: 2px solid transparent;
+  border-radius: var(--r-lg);
+  color: var(--ink);
+  font-size: 17px; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none;
+  transition: transform 0.1s;
+}
+.cx .cat[data-g="repair"] { background: #e2ecf8; }
+.cx .cat[data-g="safai"] { background: #dff2f0; }
+.cx .cat[data-g="mazdoor"] { background: #fdeed6; }
+.cx .cat[data-g="padhai"] { background: #ece6f7; }
+.cx .cat[data-g="anya"] { background: #e8edf0; }
+.cx .cat:active { transform: scale(0.97); background: #d4eadc; border-color: transparent; }
+.cx .cat .icon { width: 54px; height: 54px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 28px; }
+.cx .cat.hot { background: var(--gold-l); border-color: var(--gold); }
+
+/* ---------- Loading skeleton ---------- */
+.cx .skel, .cx .skel-card, .cx .cat.skel {
+  border: 0;
+  background: linear-gradient(90deg, #e6ece7 25%, #f2f6f3 40%, #e6ece7 60%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+.cx .cat.skel { min-height: 112px; }
+.cx .skel-card { height: 200px; border-radius: var(--r-lg); margin-bottom: 14px; }
+@keyframes shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+/* ---------- Worker card ---------- */
+.cx .wcard {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.cx .wcard-top { display: flex; gap: 14px; align-items: flex-start; }
+.cx .wcard-info { flex: 1; min-width: 0; }
+.cx .wcard .avatar { width: 76px; height: 76px; border-radius: 20px; object-fit: cover; background: #e3f1e8; flex-shrink: 0; }
+.cx .wcard .avatar.big { width: 108px; height: 108px; border-radius: 26px; }
+.cx .wcard .avatar.initial { display: inline-flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; color: var(--green); }
+.cx .wname-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.cx .wcard h3 { font-size: 21px; font-weight: 800; line-height: 1.25; }
+.cx .wcard h3 a { color: inherit; text-decoration: none; }
+.cx .vbadge { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 99px; background: #dff2e6; color: var(--green); white-space: nowrap; }
+.cx .wline { color: #34453b; margin-top: 2px; }
+.cx .wchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cx .wchip { font-size: 14px; padding: 2px 10px; border-radius: 99px; background: #eef3ef; color: var(--muted); }
+.cx .wmeta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cx .wmeta span { font-size: 15px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 99px; color: #34453b; }
+.cx .wrate {
+  display: inline-block; margin-top: 12px; padding: 6px 16px;
+  background: var(--gold-l); border: 1px solid #efd283; border-radius: 99px;
+  color: #664600; font-weight: 800; font-size: 19px;
+}
+.cx .wacts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.cx .wbtn {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 54px; padding: 8px; border-radius: 14px;
+  color: #fff; font-size: 18px; font-weight: 800; text-decoration: none;
+  transition: transform 0.1s;
+}
+.cx .wbtn.call { background: var(--green); }
+.cx .wbtn.wa { background: var(--wa); }
+.cx .wbtn:active { transform: scale(0.98); }
+.cx .wfoot { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.cx .link2 {
+  min-height: 40px; padding: 6px 14px; border-radius: 10px;
+  background: #f0f4f1; border: 0; color: var(--muted);
+  font-size: 15px; font-family: inherit; text-decoration: none; display: inline-flex; align-items: center;
+}
+
+/* ---------- Report form ---------- */
+.cx .report { margin-top: 10px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 10px; }
+.cx .radio { display: flex; gap: 10px; align-items: center; font-size: 17px; min-height: 40px; }
+.cx .radio input { width: 22px; height: 22px; accent-color: var(--green); }
+
+/* ---------- Back, notes, messages ---------- */
+.cx .back {
+  display: inline-flex; align-items: center; margin: 6px 0 10px; padding: 8px 16px;
+  border-radius: 99px; background: #fff; border: 1px solid var(--line);
+  color: var(--green); font-weight: 700; text-decoration: none;
+}
+.cx .safety {
+  background: var(--gold-l); border: 1px solid #efd283; border-radius: var(--r-md);
+  color: #5b4300; padding: 10px 14px; font-size: 15px; margin: 8px 0 14px;
+}
+.cx .msg { text-align: center; padding: 34px 12px; color: var(--muted); }
+.cx .note {
+  background: #e3f1e8; border-radius: 16px; padding: 14px; margin: 30px 0 12px;
+  color: var(--green-d); font-weight: 700; text-align: center;
+}
+.cx .note.left { text-align: left; margin: 4px 0 12px; font-weight: 600; }
+.cx .join {
+  display: block; text-align: center; padding: 16px; border-radius: 18px;
+  background: #fff; border: 2px solid var(--green); color: var(--green);
+  font-weight: 800; font-size: 18px; text-decoration: none;
+}
+.cx .foot { text-align: center; margin-top: 30px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; }
+.cx .foot a { color: var(--muted); }
+
+/* ---------- Buttons ---------- */
+.cx .btn {
+  min-height: 50px; padding: 12px 22px; border: 0; border-radius: 14px;
+  background: var(--green); color: #fff; font-size: 18px; font-weight: 700; font-family: inherit;
+  transition: transform 0.1s;
+}
+.cx .btn:active { transform: scale(0.98); }
+.cx .btn:disabled { opacity: 0.6; }
+.cx .btn.ghost, .cx .btn.more { background: #fff; color: var(--green); border: 2px solid var(--green); }
+.cx .btn.more { display: block; width: 100%; margin-top: 4px; }
+.cx .btn.small { min-height: 44px; padding: 8px 14px; font-size: 16px; display: inline-flex; align-items: center; cursor: pointer; }
+
+/* ---------- Chips (search aur Join form) ---------- */
+.cx .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.cx .chip {
+  padding: 10px 16px; border: 2px solid var(--line); border-radius: 99px; background: #fff;
+  color: var(--ink); font-size: 16px; font-weight: 600; font-family: inherit; text-decoration: none;
+}
+.cx .chip.on { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* ---------- Forms (Join page) ---------- */
+.cx .form { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+.cx .form label, .cx .lbl { font-weight: 700; font-size: 16px; }
+.cx .form input, .cx .form select {
+  padding: 14px; font-size: 18px; font-family: inherit;
+  border: 2px solid var(--line); border-radius: 14px; background: #fff; width: 100%;
+}
+.cx .form input:focus, .cx .form select:focus { outline: none; border-color: var(--green); }
+.cx .check input { width: 24px; height: 24px; accent-color: var(--green); }
+.cx .hint { color: var(--muted); font-size: 14px; }
+.cx .err { color: var(--danger); font-weight: 700; }
+.cx .ok { color: var(--green); font-weight: 700; }
+.cx .thanks { background: #dff2e6; border-radius: 16px; padding: 20px; font-weight: 700; color: var(--green-d); }
+.cx .photopick .avatar { border-radius: 20px; }
+
+/* ---------- Banners ---------- */
+.cx .banner { border-radius: var(--r-md); background: var(--gold-l); border: 1px solid #efd283; }
+.cx .banner.ad { background: #fff; border-color: var(--line); }
+
+/* ---------- Help page ---------- */
+.cx .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.cx .act {
+  display: flex; align-items: center; justify-content: center; min-height: 54px; padding: 8px;
+  border-radius: 14px; border: 0; color: #fff; font-size: 18px; font-weight: 800; font-family: inherit; text-decoration: none;
+}
+.cx .act.call { background: var(--green); }
+.cx .act.wa { background: var(--wa); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cx *, .cx *::before, .cx *::after { animation: none !important; transition: none !important; }
+}

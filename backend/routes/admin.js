@@ -8,6 +8,7 @@ import Admin from "../models/Admin.js";
 import Worker from "../models/Worker.js";
 import Category from "../models/Category.js";
 import Town from "../models/Town.js";
+import Area from "../models/Area.js";
 import Source from "../models/Source.js";
 import Visit from "../models/Visit.js";
 import Event from "../models/Event.js";
@@ -47,6 +48,15 @@ router.use(adminAuth);
 const scope = (req) => (req.admin.role === "townAdmin" ? { townId: req.admin.townId } : {});
 const STATUSES = ["pending", "approved", "rejected", "banned", "removed"];
 
+// Halka check: naye pending worker ya shikayat aaye? (admin panel har 45 sec me poochhta hai)
+router.get("/pulse", async (req, res) => {
+  const [pending, reports] = await Promise.all([
+    Worker.countDocuments({ ...scope(req), status: "pending" }),
+    Report.countDocuments({ status: "open" }),
+  ]);
+  res.json({ pending, reports });
+});
+
 /* ---------- Photo upload (admin: daily cap nahi, login zaroori) ---------- */
 
 const adminUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024, files: 1 } });
@@ -66,9 +76,13 @@ router.get("/workers", async (req, res) => {
   const filter = { ...scope(req) };
   if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
 
-  const q = String(req.query.q || "").trim().slice(0, 40);
-  if (q) filter.$or = [{ name: new RegExp(escapeRe(q), "i") }, { phone: q }];
-
+    const q = String(req.query.q || "").trim().slice(0, 40);
+  if (q) {
+    const or = [{ name: new RegExp(escapeRe(q), "i") }, { phone: q }];
+    if (/^[a-f0-9]{24}$/i.test(q)) or.push({ _id: q });
+    filter.$or = or;
+  }
+  
   const list = await Worker.find(filter)
     .populate("categories", "name_hi slug")
     .populate("areaId", "name")
@@ -354,6 +368,30 @@ router.patch("/categories/:id", requireRole("superAdmin"), async (req, res) => {
   const c = await Category.findByIdAndUpdate(req.params.id, update, { returnDocument: "after", runValidators: true });
   if (!c) return res.status(404).json({ msg: "Category nahi mili" });
   res.json(c);
+});
+
+/* ---------- Areas (naya mohalla / elaka jodna) ---------- */
+
+router.post("/areas", async (req, res) => {
+  const name = String(req.body.name || "").trim().replace(/\s+/g, " ").slice(0, 40);
+  if (name.length < 2) return res.status(400).json({ msg: "Elake ka naam likho (kam se kam 2 akshar)" });
+
+  const town =
+    req.admin.role === "townAdmin"
+      ? await Town.findById(req.admin.townId)
+      : await Town.findOne({ slug: process.env.DEFAULT_TOWN });
+  if (!town) return res.status(400).json({ msg: "Town nahi mila" });
+
+  // pehle se hai (chhote-bade akshar ka fark nahi) to wahi wapas do
+  const existing = await Area.findOne({ townId: town._id, name: new RegExp(`^${escapeRe(name)}$`, "i") });
+  if (existing) return res.json(existing);
+
+  try {
+    res.json(await Area.create({ name, townId: town._id }));
+  } catch (e) {
+    if (e.code === 11000) return res.json(await Area.findOne({ townId: town._id, name }));
+    throw e;
+  }
 });
 
 /* ---------- QR sources (dukaan ka type, categories, poster ki line) ---------- */

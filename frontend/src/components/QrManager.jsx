@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { api } from "../api";
 import { adminCall } from "../utils/adminCall";
+import CategoryPicker from "./CategoryPicker";
 
 const SITE = (import.meta.env.VITE_SITE_URL || window.location.origin).replace(/\/$/, "");
 const CONTACT = import.meta.env.VITE_CONTACT || "";
@@ -9,8 +11,26 @@ const makeSlug = (s) =>
   s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50);
 
 const srcUrl = (slug) => `${SITE}/?src=${slug}`;
-
 const qrOptions = { margin: 1, errorCorrectionLevel: "H" };
+
+// Dukaan ka type chunte hi uske hisaab se categories apne aap chun jati hain (aap badal sakte ho)
+const SHOP_TYPES = [
+  { key: "hardware", label: "Hardware / Cement", cats: ["rajmistri", "mazdoor", "helper", "electrician", "plumber"] },
+  { key: "sanitary", label: "Sanitary / Pipe", cats: ["plumber"] },
+  { key: "electrical", label: "Electrical dukaan", cats: ["electrician"] },
+  { key: "tiles", label: "Tiles / Marble", cats: ["tile-fitter", "rajmistri"] },
+  { key: "paint", label: "Paint dukaan", cats: ["painter"] },
+  { key: "furniture", label: "Furniture / Plywood", cats: ["carpenter"] },
+  { key: "bike", label: "Bike / Auto parts", cats: ["bike-mechanic"] },
+  { key: "books", label: "Book / Stationery", cats: ["tuition-school", "tuition-coaching"] },
+  { key: "general", label: "General / Kirana", cats: [] },
+];
+
+const lineFor = (slugs, cats) => {
+  const names = slugs.map((s) => cats.find((c) => c.slug === s)?.name_hi).filter(Boolean);
+  if (!names.length) return "";
+  return `${names.slice(0, 3).join(", ")}${names.length > 3 ? " आदि" : ""} चाहिए?`;
+};
 
 function drawLine(ctx, text, y, size, color, weight = "700") {
   const font = (n) => `${weight} ${n}px "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif`;
@@ -21,8 +41,8 @@ function drawLine(ctx, text, y, size, color, weight = "700") {
   ctx.fillText(text, 620, y);
 }
 
-// A5/A4 par print hone layak poster (1240 x 1754)
-async function makePoster(name, slug) {
+// A5/A4 par print hone layak poster (1240 x 1754). Badi line = jo aap likhoge ya category se bani
+async function makePoster(name, slug, line) {
   const qrUrl = await QRCode.toDataURL(srcUrl(slug), { ...qrOptions, width: 760 });
   const img = await new Promise((res, rej) => {
     const i = new Image();
@@ -38,11 +58,10 @@ async function makePoster(name, slug) {
   ctx.strokeStyle = "#0b6b3a"; ctx.lineWidth = 16; ctx.strokeRect(30, 30, 1180, 1694);
   ctx.textAlign = "center";
 
-  drawLine(ctx, "कोई भी काम करने वाला चाहिए?", 200, 96, "#0b6b3a", "800");
-  drawLine(ctx, "मिस्त्री, इलेक्ट्रीशियन, प्लंबर, ट्यूशन और बहुत कुछ", 320, 52, "#333", "600");
-  drawLine(ctx, "स्कैन करें और सीधे कॉल करें", 430, 66, "#1c1c1c");
+  drawLine(ctx, line, 250, 130, "#0b6b3a", "800");
+  drawLine(ctx, "स्कैन करें और सीधे कॉल करें", 380, 66, "#1c1c1c");
 
-  ctx.drawImage(img, 240, 500, 760, 760);
+  ctx.drawImage(img, 240, 470, 760, 760);
 
   drawLine(ctx, `${name} की सेवा में`, 1390, 72, "#0b6b3a", "800");
   drawLine(ctx, SITE.replace(/^https?:\/\//, ""), 1490, 56, "#1c1c1c");
@@ -60,8 +79,15 @@ const download = (href, filename) => {
 };
 
 export default function QrManager({ onError }) {
+  const [cats, setCats] = useState([]);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const [typeKey, setTypeKey] = useState("");
+  const [customType, setCustomType] = useState("");
+  const [sel, setSel] = useState([]);
+  const [line, setLine] = useState("");
+  const [lineTouched, setLineTouched] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [list, setList] = useState(null);
   const [preview, setPreview] = useState(null);
   const [err, setErr] = useState("");
@@ -71,10 +97,32 @@ export default function QrManager({ onError }) {
     adminCall("/sources").then(setList).catch(onError);
   }, [onError]);
 
-  useEffect(load, [load]);
+  useEffect(() => {
+    api("/categories").then(setCats).catch(() => {});
+    load();
+  }, [load]);
 
-  const show = async (n, s) => {
-    const poster = await makePoster(n, s);
+  const applyCats = (slugs) => {
+    setSel(slugs);
+    if (!lineTouched) setLine(lineFor(slugs, cats));
+  };
+
+  const pickType = (key) => {
+    setTypeKey(key);
+    const t = SHOP_TYPES.find((x) => x.key === key);
+    if (t) applyCats(t.cats.filter((s) => cats.some((c) => c.slug === s)));
+  };
+
+  const shopTypeText = () =>
+    typeKey === "custom" ? customType.trim() : SHOP_TYPES.find((x) => x.key === typeKey)?.label || "";
+
+  const reset = () => {
+    setName(""); setSlug(""); setTypeKey(""); setCustomType(""); setSel([]);
+    setLine(""); setLineTouched(false); setEditing(false); setErr("");
+  };
+
+  const show = async (n, s, l) => {
+    const poster = await makePoster(n, s, l);
     setPreview({ name: n, slug: s, poster });
   };
 
@@ -83,12 +131,16 @@ export default function QrManager({ onError }) {
     setErr("");
     if (!name.trim()) return setErr("Dukaan ya area ka naam likho");
     if (!/^[a-z0-9-]{1,50}$/.test(slug)) return setErr("Code English me likho (jaise sharma-hardware)");
+    if (sel.length === 0 && !line.trim()) return setErr("Kaam chuno ya poster ki line likho");
 
+    const posterLine = line.trim() || lineFor(sel, cats);
     setBusy(true);
     try {
-      await adminCall("/sources", "POST", { name: name.trim(), slug });
-      await show(name.trim(), slug);
-      setName(""); setSlug("");
+      await adminCall("/sources", "POST", {
+        name: name.trim(), slug, shopType: shopTypeText(), categories: sel, posterLine,
+      });
+      await show(name.trim(), slug, posterLine);
+      reset();
       load();
     } catch (e2) {
       if (e2.status === 401 || e2.status === 403) onError(e2);
@@ -98,10 +150,26 @@ export default function QrManager({ onError }) {
     }
   };
 
+  const edit = (s) => {
+    const known = SHOP_TYPES.find((x) => x.label === s.shopType);
+    setName(s.name);
+    setSlug(s.slug);
+    setTypeKey(known ? known.key : s.shopType ? "custom" : "");
+    setCustomType(known ? "" : s.shopType || "");
+    setSel(s.categories || []);
+    setLine(s.posterLine || lineFor(s.categories || [], cats));
+    setLineTouched(!!s.posterLine);
+    setEditing(true);
+    setErr("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const downloadPlainQr = async () => {
     const url = await QRCode.toDataURL(srcUrl(preview.slug), { ...qrOptions, width: 1024 });
     download(url, `qr-${preview.slug}.png`);
   };
+
+  const catName = (s) => cats.find((c) => c.slug === s)?.name_hi || s;
 
   return (
     <>
@@ -113,20 +181,52 @@ export default function QrManager({ onError }) {
       )}
 
       <form className="form box" onSubmit={create}>
-        <h2 className="sub">Naya QR / poster</h2>
+        <h2 className="sub">{editing ? "QR badlo" : "Naya QR / poster"}</h2>
+
         <label>Dukaan ya area ka naam
           <input
             value={name}
-            onChange={(e) => { setName(e.target.value); setSlug(makeSlug(e.target.value)); }}
+            onChange={(e) => { setName(e.target.value); if (!editing) setSlug(makeSlug(e.target.value)); }}
             placeholder="Sharma Hardware"
           />
         </label>
         <label>Code (English, tracking ke liye)
-          <input value={slug} onChange={(e) => setSlug(makeSlug(e.target.value))} placeholder="sharma-hardware" />
+          <input value={slug} readOnly={editing} onChange={(e) => setSlug(makeSlug(e.target.value))} placeholder="sharma-hardware" />
         </label>
         <p className="hint">Naam Hindi me likhoge to code khali rahega, wahan English me khud likho.</p>
+
+        <label>Dukaan ka type
+          <select value={typeKey} onChange={(e) => pickType(e.target.value)}>
+            <option value="">-- chuno --</option>
+            {SHOP_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+            <option value="custom">+ Naya type likhein</option>
+          </select>
+        </label>
+        {typeKey === "custom" && (
+          <label>Naya type<input value={customType} maxLength={40} onChange={(e) => setCustomType(e.target.value)} placeholder="Jaise: Glass / Aluminium" /></label>
+        )}
+
+        <p className="lbl">Is QR par kaun se kaam dikhane hain (5 tak)</p>
+        <CategoryPicker categories={cats} selected={sel} onChange={applyCats} />
+        <p className="hint">
+          1 kaam chunoge to scan karte hi seedha usi kaam ka page khulega. 2 ya zyada chunoge to Home khulega aur upar "इस दुकान के लिए" me wahi kaam dikhenge.
+        </p>
+
+        <label>Poster ki badi line
+          <input
+            value={line}
+            maxLength={80}
+            onChange={(e) => { setLine(e.target.value); setLineTouched(true); }}
+            placeholder="प्लंबर चाहिए?"
+          />
+        </label>
+        <p className="hint">Ye line kaam chunne par apne aap banti hai. Aap jo likhoge wahi poster par aayega.</p>
+
         {err && <p className="err">{err}</p>}
-        <button className="btn full" disabled={busy}>{busy ? "Ban raha hai..." : "QR banao"}</button>
+        <div className="row">
+          <button className="btn full" disabled={busy}>{busy ? "Ban raha hai..." : editing ? "Save aur poster" : "QR banao"}</button>
+          {editing && <button type="button" className="btn full ghost" onClick={reset}>Raddh</button>}
+        </div>
       </form>
 
       {preview && (
@@ -148,11 +248,13 @@ export default function QrManager({ onError }) {
         <div className="crow" key={s._id}>
           <div>
             <strong>{s.name}</strong>
-            <div className="dim">{s.slug}</div>
+            <div className="dim">{[s.shopType, s.slug].filter(Boolean).join(" · ")}</div>
+            {s.categories?.length > 0 && <div className="dim">{s.categories.map(catName).join(", ")}</div>}
+            <div className="scans">{s.scans} scan · {s.calls} call · {s.whatsapp} WhatsApp</div>
           </div>
           <div className="cbtns">
-            <span className="scans">{s.scans} scan</span>
-            <button className="mini" onClick={() => show(s.name, s.slug)}>Poster</button>
+            <button className="mini" onClick={() => show(s.name, s.slug, s.posterLine || lineFor(s.categories || [], cats) || "काम करने वाले चाहिए?")}>Poster</button>
+            <button className="mini" onClick={() => edit(s)}>Badlo</button>
           </div>
         </div>
       ))}

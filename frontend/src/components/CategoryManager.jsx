@@ -5,7 +5,7 @@ import { t } from "../i18n";
 
 const NEW_GROUP = "__new";
 const blank = {
-  name_hi: "", name_en: "", slug: "", icon: "🛠️", order: "",
+  name_hi: "", name_en: "", slug: "", icon: "🛠️", order: "", keywords: "",
   defaultRateUnit: "per_day", groupSlug: "", gSlug: "", gHi: "", gEn: "",
 };
 
@@ -19,7 +19,6 @@ export default function CategoryManager({ onError }) {
   const load = useCallback(() => {
     adminCall("/categories").then(setList).catch(onError);
   }, [onError]);
-
   useEffect(load, [load]);
 
   const groups = [];
@@ -34,7 +33,8 @@ export default function CategoryManager({ onError }) {
     setF({
       ...blank,
       name_hi: c.name_hi, name_en: c.name_en, slug: c.slug, icon: c.icon,
-      order: String(c.order), defaultRateUnit: c.defaultRateUnit, groupSlug: c.group.slug,
+      order: String(c.order), keywords: (c.keywords || []).join(", "),
+      defaultRateUnit: c.defaultRateUnit, groupSlug: c.group.slug,
     });
     setErr(""); setOk("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -61,6 +61,7 @@ export default function CategoryManager({ onError }) {
       icon: f.icon || "🛠️",
       order: Number(f.order) || (list?.length || 0) + 1,
       defaultRateUnit: f.defaultRateUnit,
+      keywords: f.keywords.split(",").map((k) => k.trim()).filter(Boolean),
       group,
     };
 
@@ -77,10 +78,7 @@ export default function CategoryManager({ onError }) {
   };
 
   const toggle = async (c) => {
-    try {
-      await adminCall(`/categories/${c._id}`, "PATCH", { isActive: !c.isActive });
-      load();
-    } catch (e) { onError(e); }
+    try { await adminCall(`/categories/${c._id}`, "PATCH", { isActive: !c.isActive }); load(); } catch (e) { onError(e); }
   };
 
   return (
@@ -96,6 +94,10 @@ export default function CategoryManager({ onError }) {
             <input value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="tailor" />
           </label>
         )}
+
+        <label>Search ke shabd (Hinglish, comma se alag)
+          <input value={f.keywords} onChange={set("keywords")} placeholder="darzi, silai, kapde" />
+        </label>
 
         <div className="row">
           <label>Icon (emoji)<input value={f.icon} onChange={set("icon")} maxLength={4} /></label>

@@ -56,8 +56,20 @@ export async function uploadImage(buffer, mimetype, folder) {
   form.append("folder", folder);
   form.append("signature", signature);
 
-  const r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: "POST", body: form });
-  if (!r.ok) throw new Error("Photo upload nahi hui");
+  let r;
+  try {
+    r = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/image/upload`, { method: "POST", body: form });
+  } catch (e) {
+    const x = new Error(`network: ${e.cause?.code || e.message}`);
+    x.cloudinary = true;
+    throw x;
+  }
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    const x = new Error(d.error?.message || `Cloudinary ${r.status}`);
+    x.cloudinary = true;
+    throw x;
+  }
   const d = await r.json();
   return { url: d.secure_url, publicId: d.public_id };
 }
