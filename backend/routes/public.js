@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import mongoose from "mongoose";
-import multer from "multer";
 import Town from "../models/Town.js";
 import Area from "../models/Area.js";
 import Category from "../models/Category.js";
@@ -12,7 +11,6 @@ import Event from "../models/Event.js";
 import Report from "../models/Report.js";
 import Banner from "../models/Banner.js";
 import { PHONE_RE, REPORT_TYPES, EVENT_TYPES, SLUG_RE, escapeRe, parseRate } from "../utils/validators.js";
-import { cleanImage, cloudinaryReady, isImageBuffer, uploadImage } from "../utils/cloudinary.js";
 
 const router = Router();
 
@@ -20,7 +18,6 @@ const limiter = (windowMs, limit, msg = "Thodi der baad try karein") =>
   rateLimit({ windowMs, limit, message: { msg } });
 
 const registerLimiter = limiter(24 * 60 * 60 * 1000, 5, "Aaj ki limit poori ho gayi, kal try karein");
-const uploadLimiter = limiter(60 * 60 * 1000, 3, "Photo upload ki limit poori ho gayi, thodi der baad try karein");
 const reportLimiter = limiter(60 * 60 * 1000, 5, "Aapne kaafi shikayat bhej di hain, thodi der baad try karein");
 const visitLimiter = limiter(60 * 1000, 30);
 const eventLimiter = limiter(60 * 1000, 60);
@@ -128,37 +125,9 @@ router.get("/search", searchLimiter, async (req, res) => {
   res.json({ categories, workers });
 });
 
-// Photo upload: browser seedha Cloudinary se baat nahi karta, photo pehle backend par aati hai
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 400 * 1024, files: 1 } });
-
-// Poori site ke liye din ki seema (hacker kitne bhi IP use kare, isse zyada nahi)
-const DAILY_CAP = Number(process.env.PUBLIC_UPLOAD_DAILY_CAP) || 60;
-let capDay = "";
-let capCount = 0;
-function underDailyCap() {
-  const today = new Date().toISOString().slice(0, 10);
-  if (today !== capDay) {
-    capDay = today;
-    capCount = 0;
-  }
-  if (capCount >= DAILY_CAP) return false;
-  capCount++;
-  return true;
-}
-
-router.post("/upload-photo", uploadLimiter, upload.single("photo"), async (req, res) => {
-  if (!cloudinaryReady()) return res.status(503).json({ msg: "Photo upload abhi band hai" });
-  if (!req.file || !isImageBuffer(req.file.buffer)) {
-    return res.status(400).json({ msg: "Sirf JPG, PNG ya WEBP photo chalegi" });
-  }
-  if (!underDailyCap()) return res.status(429).json({ msg: "Aaj photo ki limit poori ho gayi, kal try karein" });
-
-  res.json(await uploadImage(req.file.buffer, req.file.mimetype, "workers"));
-});
-
-// Self registration -> pending
+// Self registration -> pending (photo yahan se nahi aati, sirf admin lagata hai)
 router.post("/workers/register", registerLimiter, async (req, res) => {
-  const { name, phone, headline, categories, areaId, experience, rate, photo, consent, website } = req.body;
+  const { name, phone, headline, categories, areaId, experience, rate, consent, website } = req.body;
 
   if (website) return res.json({ ok: true }); // honeypot
 
@@ -178,7 +147,6 @@ router.post("/workers/register", registerLimiter, async (req, res) => {
       name: String(name).trim().slice(0, 60),
       phone: String(phone),
       headline: String(headline || "").trim().slice(0, 80),
-      photo: cleanImage(photo, "workers"),
       categories: cats.map((c) => c._id),
       townId: town._id,
       areaId: mongoose.isValidObjectId(areaId) ? areaId : undefined,

@@ -94,6 +94,7 @@ function Dashboard({ onLogout }) {
   const [stats, setStats] = useState(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
   const [openId, setOpenId] = useState(null);
   const reqId = useRef(0);
   const loadRef = useRef(() => {});
@@ -200,10 +201,11 @@ function Dashboard({ onLogout }) {
   }, [toast, go, refreshStats]);
 
   // panel khule to Esc se band ho, aur piche ka page scroll na kare
+  const overlayOpen = addOpen || moreOpen || !!editing;
   useEffect(() => {
-    if (!addOpen && !moreOpen) return;
+    if (!overlayOpen) return;
     const onKey = (e) => {
-      if (e.key === "Escape") { setAddOpen(false); setMoreOpen(false); }
+      if (e.key === "Escape") { setAddOpen(false); setMoreOpen(false); setEditing(null); }
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -212,7 +214,7 @@ function Dashboard({ onLogout }) {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [addOpen, moreOpen]);
+  }, [overlayOpen]);
 
   const done = () => { load(); refreshStats(); };
 
@@ -266,6 +268,23 @@ function Dashboard({ onLogout }) {
     } catch (e) {
       if (e.status === 401) handleErr(e);
       else toast.error(e.message, { title: "Worker nahi jud paya" });
+      throw e; // form apne andar bhi galti dikhayega
+    }
+  };
+
+  // Profile edit save
+  const saveEdit = async (payload) => {
+    const body = { ...payload };
+    delete body.consent;
+    delete body.website;
+    try {
+      await adminCall(`/workers/${editing._id}`, "PATCH", body);
+      toast.success(`${body.name} ki profile update ho gayi`, { title: "Profile badli" });
+      setEditing(null);
+      done();
+    } catch (e) {
+      if (e.status === 401) handleErr(e);
+      else toast.error(e.message, { title: "Update nahi hua" });
       throw e; // form apne andar bhi galti dikhayega
     }
   };
@@ -403,6 +422,7 @@ function Dashboard({ onLogout }) {
                               )}
                               {x.status === "approved" && (
                                 <>
+                                  <button className="rbtn" onClick={() => setEditing(x)}>Edit</button>
                                   <button
                                     className="rbtn"
                                     onClick={() =>
@@ -462,6 +482,9 @@ function Dashboard({ onLogout }) {
                                 <div><dt>ID</dt><dd><code className="idcode">{x._id}</code></dd></div>
                               </dl>
                               {x.banReason && <p className="err">Ban ki wajah: {x.banReason}</p>}
+                              <div>
+                                <button className="rbtn primary" onClick={() => setEditing(x)}>Profile edit karo</button>
+                              </div>
                             </div>
                           )}
                         </article>
@@ -522,6 +545,27 @@ function Dashboard({ onLogout }) {
               Ye worker seedha live hota hai (aap khud verify kar rahe ho). Ye panel khula rahega, to agla worker turant jod sakte ho.
             </p>
             <WorkerForm onSubmit={addWorker} needConsent={false} admin />
+          </aside>
+        </div>
+      )}
+
+      {editing && (
+        <div className="drawer-wrap">
+          <div className="overlay" onClick={() => setEditing(null)} />
+          <aside className="drawer" role="dialog" aria-label="Profile edit">
+            <div className="drawer-head">
+              <h2>Profile edit: {editing.name}</h2>
+              <button className="icon-btn" onClick={() => setEditing(null)} aria-label="Band karo"><Icon name="x" size={20} /></button>
+            </div>
+            <p className="hint">Save karte hi site par badlav dikhne lagta hai (agar worker live hai).</p>
+            <WorkerForm
+              key={editing._id}
+              initial={editing}
+              onSubmit={saveEdit}
+              needConsent={false}
+              admin
+              submitLabel="Save karo"
+            />
           </aside>
         </div>
       )}

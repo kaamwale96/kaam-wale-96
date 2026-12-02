@@ -125,13 +125,39 @@ router.post("/workers", async (req, res) => {
   }
 });
 
-// Details edit (photo badalna ya hatana bhi: photo: null)
+const cleanPhone = (p) => {
+  let d = String(p ?? "").replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("91")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return d;
+};
+
+// Profile edit (naam, number, kaam, area, rate, photo...). photo: null = photo hatao
 router.patch("/workers/:id", async (req, res) => {
   const w = await Worker.findOne({ _id: req.params.id, ...scope(req) });
   if (!w) return res.status(404).json({ msg: "Worker nahi mila" });
 
   const b = req.body;
-  for (const k of ["name", "headline", "experience", "isVerified", "isAvailable", "isFeatured", "featuredUntil"]) {
+
+  if ("name" in b) {
+    const name = String(b.name || "").trim().slice(0, 60);
+    if (!name) return res.status(400).json({ msg: "Naam khali nahi ho sakta" });
+    w.name = name;
+  }
+  if ("phone" in b) {
+    const phone = cleanPhone(b.phone);
+    if (!PHONE_RE.test(phone)) return res.status(400).json({ msg: "Sahi 10 digit mobile number likho" });
+    w.phone = phone;
+  }
+  if ("headline" in b) w.headline = String(b.headline || "").trim().slice(0, 80);
+  if ("experience" in b) {
+    const e = b.experience === null || b.experience === "" ? undefined : Number(b.experience);
+    if (e !== undefined && !(e >= 0 && e <= 60)) {
+      return res.status(400).json({ msg: "Experience 0 se 60 saal ke beech likho" });
+    }
+    w.experience = e;
+  }
+  for (const k of ["isVerified", "isAvailable", "isFeatured", "featuredUntil"]) {
     if (k in b) w[k] = b[k];
   }
   if ("areaId" in b) w.areaId = mongoose.isValidObjectId(b.areaId) ? b.areaId : undefined;
@@ -155,7 +181,12 @@ router.patch("/workers/:id", async (req, res) => {
     }
   }
 
-  await w.save();
+  try {
+    await w.save();
+  } catch (e) {
+    if (e.code === 11000) return res.status(409).json({ msg: "Ye number kisi aur worker ka hai" });
+    throw e;
+  }
   if (oldPhoto && oldPhoto !== w.photo?.publicId) destroyImage(oldPhoto); // purani photo Cloudinary se hatao
   res.json(w);
 });

@@ -1,10 +1,12 @@
 import { Fragment, useEffect, useState } from "react";
+
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { DEFAULT_TOWN } from "../config";
 import { t } from "../i18n";
 import WorkerCard from "../components/WorkerCard";
 import BannerSlot from "../components/Banners";
+import SearchSelect from "../components/SearchSelect";
 
 export default function CategoryPage({ slug }) {
   const [cat, setCat] = useState(null);
@@ -20,8 +22,8 @@ export default function CategoryPage({ slug }) {
     api(`/workers?town=${DEFAULT_TOWN}&category=${slug}&page=${p}${area ? `&area=${area}` : ""}`);
 
   useEffect(() => {
-    api("/categories").then((cats) => setCat(cats.find((c) => c.slug === slug) || null)).catch(() => {});
-    api(`/areas?town=${DEFAULT_TOWN}`).then(setAreas).catch(() => {});
+    api("/categories").then((cats) => setCat(cats.find((c) => c.slug === slug) || null)).catch(() => { });
+    api(`/areas?town=${DEFAULT_TOWN}`).then(setAreas).catch(() => { });
   }, [slug]);
 
   const load = () => {
@@ -56,12 +58,16 @@ export default function CategoryPage({ slug }) {
       {cat && <h1 className="title">{cat.icon} {cat.name_hi}</h1>}
 
       {areas.length > 0 && (
-        <select className="search" value={area} onChange={(e) => setArea(e.target.value)}>
-          <option value="">{t("allAreas")}</option>
-          {areas.map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}
-        </select>
+        <div style={{ margin: "4px 0 10px" }}>
+          <SearchSelect
+            options={areas.map((a) => ({ value: a._id, label: a.name }))}
+            value={area}
+            onChange={setArea}
+            emptyLabel={t("allAreas")}
+            placeholder={t("allAreas")}
+          />
+        </div>
       )}
-
       {failed && (
         <div className="msg">
           <p>{t("error")}</p>

@@ -1,0 +1,20 @@
+.ss { position: relative; }
+.ss-input, .chip-search {
+  width: 100%; min-height: 46px; padding: 10px 14px; font: inherit; font-size: 16px; color: inherit;
+  background: #fff; border: 2px solid var(--line, #dfe7e1); border-radius: 14px;
+}
+.ss-input:focus, .chip-search:focus { outline: none; border-color: var(--brand, var(--green, #0b6b3a)); }
+.ss-list {
+  position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px);
+  max-height: 260px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
+  background: #fff; border: 1px solid var(--line2, var(--line, #d3dcd6)); border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(15, 25, 20, 0.16);
+}
+.ss-opt {
+  display: block; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 10px;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ss-opt:hover, .ss-opt:active { background: var(--brand-t, #e6f3ec); }
+.ss-opt.on { background: var(--brand-t, #e6f3ec); color: var(--brand, var(--green, #0b6b3a)); font-weight: 600; }
+.ss-none { padding: 12px; color: #66756c; text-align: center; }
+.chip-search { margin-bottom: 8px; }

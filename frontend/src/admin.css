@@ -339,3 +339,4 @@
 @media (prefers-reduced-motion: reduce) {
   .adm *, .adm *::before, .adm *::after { animation: none !important; transition: none !important; }
 }
+.adm .wr-actions { flex-wrap: wrap; }

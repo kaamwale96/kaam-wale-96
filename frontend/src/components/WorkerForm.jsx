@@ -7,16 +7,30 @@ import CategoryPicker from "./CategoryPicker";
 import PhotoPicker from "./PhotoPicker";
 import NewCategoryInline from "./NewCategoryInline";
 import NewAreaInline from "./NewAreaInline";
+import SearchSelect from "./SearchSelect";
 
 const empty = { name: "", phone: "", headline: "", areaId: "", experience: "", amount: "", unit: "per_day", consent: false, website: "" };
 
-export default function WorkerForm({ onSubmit, needConsent = true, admin = false }) {
+const fromWorker = (w) => ({
+  name: w.name || "",
+  phone: w.phone || "",
+  headline: w.headline || "",
+  areaId: w.areaId?._id || "",
+  experience: w.experience ? String(w.experience) : "",
+  amount: w.rate?.amount ? String(w.rate.amount) : "",
+  unit: w.rate?.unit || "per_day",
+  consent: false,
+  website: "",
+});
+
+export default function WorkerForm({ onSubmit, needConsent = true, admin = false, initial = null, submitLabel }) {
+  const editing = !!initial;
   const [cats, setCats] = useState([]);
   const [areas, setAreas] = useState([]);
-  const [f, setF] = useState(empty);
-  const [sel, setSel] = useState([]);
-  const [photo, setPhoto] = useState(null);
-  const [unitTouched, setUnitTouched] = useState(false);
+  const [f, setF] = useState(() => (initial ? fromWorker(initial) : empty));
+  const [sel, setSel] = useState(() => (initial ? (initial.categories || []).map((c) => c.slug) : []));
+  const [photo, setPhoto] = useState(() => (initial?.photo?.url ? initial.photo : null));
+  const [unitTouched, setUnitTouched] = useState(editing);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -67,21 +81,25 @@ export default function WorkerForm({ onSubmit, needConsent = true, admin = false
       phone: f.phone,
       headline: f.headline.trim(),
       categories: sel,
-      areaId: f.areaId || undefined,
-      experience: f.experience ? Number(f.experience) : undefined,
-      rate: f.amount ? { amount: Number(f.amount), unit: f.unit } : undefined,
-      photo: photo || undefined,
+      // edit me khali maane "hata do", naye worker me "bheja hi nahi"
+      areaId: f.areaId || (editing ? "" : undefined),
+      experience: f.experience ? Number(f.experience) : editing ? null : undefined,
+      rate: f.amount ? { amount: Number(f.amount), unit: f.unit } : editing ? null : undefined,
       consent: needConsent ? f.consent : true,
       website: f.website,
     };
+    // photo sirf admin bhej sakta hai
+    if (admin) payload.photo = editing ? photo : photo || undefined;
 
     setBusy(true);
     try {
       await onSubmit(payload);
-      setF(empty);
-      setSel([]);
-      setPhoto(null);
-      setUnitTouched(false);
+      if (!editing) {
+        setF(empty);
+        setSel([]);
+        setPhoto(null);
+        setUnitTouched(false);
+      }
     } catch (e2) {
       setErr(e2.message === "error" ? t("error") : e2.message);
     } finally {
@@ -94,7 +112,14 @@ export default function WorkerForm({ onSubmit, needConsent = true, admin = false
       <label>{t("fName")}<input value={f.name} onChange={set("name")} maxLength={60} /></label>
       <label>{t("fPhone")}<input value={f.phone} onChange={set("phone")} inputMode="numeric" maxLength={10} /></label>
 
-      <PhotoPicker value={photo} onChange={setPhoto} admin={admin} />
+      {admin && (
+        <PhotoPicker
+          admin
+          value={photo}
+          onChange={setPhoto}
+          hint="साफ़ फोटो लगाएँ: चेहरा दिखे, रोशनी अच्छी हो और सिर्फ़ वही व्यक्ति हो। फोटो उनकी मंज़ूरी से ही लें।"
+        />
+      )}
 
       <label>{t("fHeadline")}<input value={f.headline} onChange={set("headline")} maxLength={80} /></label>
 
@@ -102,12 +127,16 @@ export default function WorkerForm({ onSubmit, needConsent = true, admin = false
       <CategoryPicker categories={cats} selected={sel} onChange={pickCats} />
       {admin && <NewCategoryInline groups={groups} onCreated={onCategoryCreated} />}
 
-      <label>{t("fArea")}
-        <select value={f.areaId} onChange={set("areaId")}>
-          <option value="">{t("fAreaPick")}</option>
-          {areas.map((a) => <option key={a._id} value={a._id}>{a.name}</option>)}
-        </select>
-      </label>
+      <div>
+        <p className="lbl">{t("fArea")}</p>
+        <SearchSelect
+          options={areas.map((a) => ({ value: a._id, label: a.name }))}
+          value={f.areaId}
+          onChange={(v) => setF((x) => ({ ...x, areaId: v }))}
+          placeholder={t("fAreaPick")}
+          emptyLabel={editing ? "— इलाका नहीं —" : ""}
+        />
+      </div>
       {admin && <NewAreaInline onCreated={onAreaCreated} />}
 
       <label>{t("fExp")}<input value={f.experience} onChange={set("experience")} inputMode="numeric" maxLength={2} /></label>
@@ -127,7 +156,7 @@ export default function WorkerForm({ onSubmit, needConsent = true, admin = false
       )}
 
       {err && <p className="err">{err}</p>}
-      <button className="btn full" disabled={busy}>{busy ? t("sending") : t("submit")}</button>
+      <button className="btn full" disabled={busy}>{busy ? t("sending") : submitLabel || t("submit")}</button>
     </form>
   );
 }
