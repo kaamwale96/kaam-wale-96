@@ -573,7 +573,7 @@ function Dashboard({ onLogout }) {
   );
 }
 
-export default function Admin() {
+export default function Admin()  {
   const [loggedIn, setLoggedIn] = useState(!!localStorage.getItem("adminToken"));
   const logout = useCallback(() => {
     localStorage.removeItem("adminToken");
