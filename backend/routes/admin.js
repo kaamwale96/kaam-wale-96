@@ -76,20 +76,36 @@ router.get("/workers", async (req, res) => {
   const filter = { ...scope(req) };
   if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
 
-    const q = String(req.query.q || "").trim().slice(0, 40);
+  if (req.query.category) {
+    const cat = await Category.findOne({ slug: String(req.query.category).toLowerCase() }).select("_id");
+    if (!cat) return res.json({ items: [], total: 0, page: 1, pages: 1 });
+    filter.categories = cat._id;
+  }
+
+  const q = String(req.query.q || "").trim().slice(0, 40);
   if (q) {
-    const or = [{ name: new RegExp(escapeRe(q), "i") }, { phone: q }];
+    const or = [{ name: new RegExp(escapeRe(q), "i") }];
+    const digits = q.replace(/\D/g, "");
+    if (digits.length >= 3) or.push({ phone: new RegExp(escapeRe(digits)) });
     if (/^[a-f0-9]{24}$/i.test(q)) or.push({ _id: q });
     filter.$or = or;
   }
-  
-  const list = await Worker.find(filter)
-    .populate("categories", "name_hi slug")
-    .populate("areaId", "name")
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
-  res.json(list);
+
+  const page = Math.max(parseInt(req.query.page) || 1, 1);
+  const limit = Math.min(parseInt(req.query.limit) || 30, 100);
+
+  const [items, total] = await Promise.all([
+    Worker.find(filter)
+      .populate("categories", "name_hi slug")
+      .populate("areaId", "name")
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    Worker.countDocuments(filter),
+  ]);
+
+  res.json({ items, total, page, pages: Math.max(Math.ceil(total / limit), 1) });
 });
 
 // Admin khud worker jode (pehle 50-100 ke liye) -> seedha approved
@@ -437,7 +453,8 @@ router.post("/sources", async (req, res) => {
 
   const wanted = Array.isArray(req.body.categories) ? req.body.categories.map(String) : [];
   const valid = await Category.find({ slug: { $in: wanted } }).select("slug");
-  const categories = valid.map((c) => c.slug).slice(0, 5);
+  const found = new Set(valid.map((c) => c.slug));
+  const categories = wanted.filter((s) => found.has(s)).slice(0, 5); // chune hue kram me, pehli = mukhya
 
   const s = await Source.findOneAndUpdate(
     { slug },
@@ -445,6 +462,7 @@ router.post("/sources", async (req, res) => {
       name,
       slug,
       shopType: String(req.body.shopType || "").trim().slice(0, 40),
+      location: String(req.body.location || "").trim().slice(0, 80),
       posterLine: String(req.body.posterLine || "").trim().slice(0, 80),
       categories,
     },
@@ -541,5 +559,208 @@ router.get("/stats", async (req, res) => {
 
   res.json(out);
 });
+/* ---------- Worker counts (category chips ke liye) ---------- */
+
+router.get("/worker-counts", async (req, res) => {
+  const match = {};
+  if (req.admin.role === "townAdmin") match.townId = new mongoose.Types.ObjectId(String(req.admin.townId));
+  if (STATUSES.includes(req.query.status)) match.status = req.query.status;
+
+  const [total, rows, cats] = await Promise.all([
+    Worker.countDocuments(match),
+    Worker.aggregate([{ $match: match }, { $unwind: "$categories" }, { $group: { _id: "$categories", n: { $sum: 1 } } }]),
+    Category.find().sort("order").select("slug name_hi icon").lean(),
+  ]);
+
+  const n = new Map(rows.map((r) => [String(r._id), r.n]));
+  res.json({
+    total,
+    categories: cats
+      .filter((c) => n.has(String(c._id)))
+      .map((c) => ({ slug: c.slug, name_hi: c.name_hi, icon: c.icon, n: n.get(String(c._id)) })),
+  });
+});
+
+/* ---------- Backup / Export (sirf Super Admin) ---------- */
+
+const exportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  message: { msg: "Export ki limit poori ho gayi, thodi der baad try karein" },
+});
+
+const IST = (d) => (d ? new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "");
+const todayIST = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+
+async function loadBackupData() {
+  const [towns, areas, categories, workers, sources, banners, reports, scanRows] = await Promise.all([
+    Town.find().sort({ createdAt: 1 }).lean(),
+    Area.find().sort({ createdAt: 1 }).lean(),
+    Category.find().sort("order").lean(),
+    Worker.find().sort({ createdAt: 1 }).lean(),
+    Source.find().sort({ createdAt: 1 }).lean(),
+    Banner.find().sort({ createdAt: 1 }).lean(),
+    Report.find().sort({ createdAt: 1 }).lean(),
+    Visit.aggregate([{ $match: { src: { $ne: null } } }, { $group: { _id: "$src", n: { $sum: 1 } } }]),
+  ]);
+  return { towns, areas, categories, workers, sources, banners, reports, scans: Object.fromEntries(scanRows.map((r) => [r._id, r.n])) };
+}
+
+function workerRows(d) {
+  const cat = new Map(d.categories.map((c) => [String(c._id), c]));
+  const area = new Map(d.areas.map((a) => [String(a._id), a]));
+  const town = new Map(d.towns.map((t) => [String(t._id), t]));
+  return d.workers.map((w) => ({
+    name: w.name,
+    phone: w.phone,
+    status: w.status,
+    verified: w.isVerified ? "Haan" : "Nahi",
+    categories: (w.categories || []).map((id) => cat.get(String(id))?.name_hi || "").filter(Boolean).join(", "),
+    area: area.get(String(w.areaId))?.name || "",
+    town: town.get(String(w.townId))?.name || "",
+    headline: w.headline || "",
+    experience: w.experience ?? "",
+    rate: w.rate?.amount ?? "",
+    rateUnit: w.rate?.unit || "",
+    source: w.source || "",
+    photo: w.photo?.url || "",
+    banReason: w.banReason || "",
+    created: IST(w.createdAt),
+    id: String(w._id),
+  }));
+}
+
+const WORKER_COLS = [
+  ["Naam", "name", 24], ["Mobile", "phone", 14], ["Status", "status", 11], ["Verified", "verified", 10],
+  ["Kaam", "categories", 28], ["Area", "area", 18], ["Town", "town", 12], ["Headline", "headline", 30],
+  ["Experience (saal)", "experience", 14], ["Rate", "rate", 9], ["Rate ki unit", "rateUnit", 12],
+  ["Source", "source", 14], ["Photo link", "photo", 30], ["Ban ki wajah", "banReason", 22],
+  ["Joda gaya", "created", 20], ["ID", "id", 26],
+];
+
+const csvCell = (v) => {
+  let s = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // Excel me formula na chal jaye
+  return `"${s.replace(/"/g, '""')}"`;
+};
+
+router.get("/export/csv", exportLimiter, requireRole("superAdmin"), async (req, res) => {
+  const d = await loadBackupData();
+  const rows = workerRows(d);
+  const lines = [
+    WORKER_COLS.map(([h]) => csvCell(h)).join(","),
+    ...rows.map((r) => WORKER_COLS.map(([, k]) => csvCell(r[k])).join(",")),
+  ];
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="kaamwale96-workers-${todayIST()}.csv"`);
+  res.send("\uFEFF" + lines.join("\r\n")); // BOM se Excel me Hindi sahi dikhti hai
+});
+
+router.get("/export/json", exportLimiter, requireRole("superAdmin"), async (req, res) => {
+  const d = await loadBackupData();
+  const strip = (arr) => arr.map(({ __v, ...rest }) => rest);
+  const payload = {
+    app: "kaamwale96",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    towns: strip(d.towns),
+    areas: strip(d.areas),
+    categories: strip(d.categories),
+    workers: strip(d.workers),
+    sources: strip(d.sources),
+    banners: strip(d.banners),
+    reports: strip(d.reports),
+  };
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="kaamwale96-backup-${todayIST()}.json"`);
+  res.send(JSON.stringify(payload));
+});
+
+router.get("/export/xlsx", exportLimiter, requireRole("superAdmin"), async (req, res) => {
+  const ExcelJS = (await import("exceljs")).default; // jab zaroorat ho tabhi load
+  const d = await loadBackupData();
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Kaam Wale 96";
+
+  const addSheet = (name, cols, rows) => {
+    const ws = wb.addWorksheet(name, { views: [{ state: "frozen", ySplit: 1 }] });
+    ws.columns = cols.map(([header, key, width]) => ({ header, key, width }));
+    ws.addRows(rows);
+    ws.getRow(1).font = { bold: true };
+    if (rows.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
+  };
+
+  const wr = workerRows(d);
+  const live = d.workers.filter((w) => w.status === "approved").length;
+  addSheet("Summary", [["Cheez", "k", 28], ["Value", "v", 26]], [
+    { k: "Export ka time", v: IST(new Date()) },
+    { k: "Workers (kul)", v: d.workers.length },
+    { k: "Workers (live)", v: live },
+    { k: "Categories", v: d.categories.length },
+    { k: "Areas", v: d.areas.length },
+    { k: "QR sources", v: d.sources.length },
+    { k: "Banners", v: d.banners.length },
+    { k: "Shikayatein", v: d.reports.length },
+  ]);
+  addSheet("Workers", WORKER_COLS, wr);
+
+  addSheet(
+    "Categories",
+    [["Hindi naam", "hi", 20], ["English naam", "en", 20], ["Code", "slug", 20], ["Group", "group", 24], ["Icon", "icon", 8], ["Search shabd", "kw", 28], ["Rate ki unit", "unit", 12], ["Kram", "order", 8], ["Chalu", "active", 8]],
+    d.categories.map((c) => ({
+      hi: c.name_hi, en: c.name_en, slug: c.slug, group: c.group?.name_hi || "", icon: c.icon,
+      kw: (c.keywords || []).join(", "), unit: c.defaultRateUnit, order: c.order, active: c.isActive ? "Haan" : "Nahi",
+    }))
+  );
+
+  const townName = new Map(d.towns.map((t) => [String(t._id), t.name]));
+  addSheet(
+    "Areas",
+    [["Area", "name", 26], ["Town", "town", 16]],
+    d.areas.map((a) => ({ name: a.name, town: townName.get(String(a.townId)) || "" }))
+  );
+  addSheet(
+    "Towns",
+    [["Naam", "name", 16], ["Code", "slug", 16], ["District", "district", 18], ["State", "state", 18], ["Chalu", "active", 8]],
+    d.towns.map((t) => ({ name: t.name, slug: t.slug, district: t.district, state: t.state, active: t.isActive ? "Haan" : "Nahi" }))
+  );
+
+  const catName = new Map(d.categories.map((c) => [c.slug, c.name_hi]));
+  addSheet(
+    "QR sources",
+    [["Dukaan", "name", 24], ["Code", "slug", 20], ["Type", "type", 18], ["Location", "loc", 22], ["Kaam", "cats", 30], ["Poster ki line", "line", 28], ["Scans", "scans", 8], ["Joda gaya", "created", 20]],
+    d.sources.map((s) => ({
+      name: s.name, slug: s.slug, type: s.shopType || "", loc: s.location || "",
+      cats: (s.categories || []).map((x) => catName.get(x) || x).join(", "),
+      line: s.posterLine || "", scans: d.scans[s.slug] || 0, created: IST(s.createdAt),
+    }))
+  );
+
+  addSheet(
+    "Banners",
+    [["Type", "type", 10], ["Heading", "title", 22], ["Text", "text", 36], ["Link", "link", 28], ["Jagah", "place", 10], ["Chalu", "active", 8], ["Kab se", "from", 20], ["Kab tak", "to", 20], ["Clicks", "clicks", 8]],
+    d.banners.map((b) => ({
+      type: b.type, title: b.title || "", text: b.text || "", link: b.linkUrl || "", place: b.placement,
+      active: b.isActive ? "Haan" : "Nahi", from: IST(b.startsAt), to: IST(b.endsAt), clicks: b.clicks || 0,
+    }))
+  );
+
+  const workerById = new Map(d.workers.map((w) => [String(w._id), w]));
+  addSheet(
+    "Shikayatein",
+    [["Worker", "w", 22], ["Mobile", "phone", 14], ["Kya dikkat", "type", 16], ["Note", "note", 36], ["Status", "status", 8], ["Tareekh", "created", 20]],
+    d.reports.map((r) => ({
+      w: workerById.get(String(r.workerId))?.name || "(hata diya gaya)",
+      phone: workerById.get(String(r.workerId))?.phone || "",
+      type: r.type, note: r.note || "", status: r.status, created: IST(r.createdAt),
+    }))
+  );
+
+  const buf = await wb.xlsx.writeBuffer();
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="kaamwale96-data-${todayIST()}.xlsx"`);
+  res.send(Buffer.from(buf));
+});
+
 
 export default router;

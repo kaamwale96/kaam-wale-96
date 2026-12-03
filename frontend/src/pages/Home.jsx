@@ -21,8 +21,8 @@ function Tile({ c, hot = false }) {
 
 function TileSkeleton() {
   return (
-    <div className="grid" aria-hidden="true">
-      {Array.from({ length: 6 }, (_, i) => <div key={i} className="cat skel" />)}
+    <div className="grid cgrid" aria-hidden="true">
+      {Array.from({ length: 9 }, (_, i) => <div key={i} className="cat skel" />)}
     </div>
   );
 }
@@ -31,6 +31,7 @@ export default function Home() {
   const [cats, setCats] = useState(null);
   const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
+  const [gsel, setGsel] = useState("");
 
   const load = () => {
     setFailed(false);
@@ -49,6 +50,7 @@ export default function Home() {
     if (!g) groups.push((g = { slug: c.group.slug, name: c.group.name_hi, items: [] }));
     g.items.push(c);
   });
+  const visible = gsel ? groups.filter((g) => g.slug === gsel) : groups;
 
   const searching = q.trim().length >= 2;
 
@@ -75,19 +77,30 @@ export default function Home() {
           )}
           {cats && cats.length === 0 && <p className="msg">{t("empty")}</p>}
 
-          {shopCats.length > 0 && (
+          {groups.length > 1 && (
+            <div className="gbar">
+              <button className={`gchip ${gsel === "" ? "on" : ""}`} onClick={() => setGsel("")}>{t("gAll")}</button>
+              {groups.map((g) => (
+                <button key={g.slug} className={`gchip ${gsel === g.slug ? "on" : ""}`} onClick={() => setGsel(g.slug)}>
+                  {g.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {shopCats.length > 0 && !gsel && (
             <section>
               <h2 className="group">{t("shopFor")}</h2>
-              <div className="grid">
+              <div className="grid cgrid">
                 {shopCats.map((c) => <Tile key={c.slug} c={c} hot />)}
               </div>
             </section>
           )}
 
-          {groups.map((g, i) => (
+          {visible.map((g, i) => (
             <section key={g.slug} data-g={g.slug}>
               <h2 className="group">{g.name}</h2>
-              <div className="grid">
+              <div className="grid cgrid">
                 {g.items.map((c) => <Tile key={c.slug} c={c} />)}
               </div>
               {i === 0 && <BannerSlot placement="home" />}

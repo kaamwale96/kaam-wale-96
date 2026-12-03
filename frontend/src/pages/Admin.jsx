@@ -8,6 +8,7 @@ import QrManager from "../components/QrManager";
 import StatsPanel from "../components/admin/StatsPanel";
 import BannerManager from "../components/admin/BannerManager";
 import HelpInbox from "../components/admin/HelpInbox";
+import BackupPanel from "../components/admin/BackupPanel";
 import Icon from "../components/admin/Icon";
 import { useToast } from "../components/Toasts";
 import { adminCall, adminRole } from "../utils/adminCall";
@@ -79,6 +80,7 @@ const TITLES = {
   cats: ["Categories", "Kaam ke type aur group"],
   banners: ["Banners", "Site par message aur ads"],
   qr: ["QR aur posters", "Dukaan ke QR, poster aur scan count"],
+  backup: ["Backup aur Export", "Poora data apne computer par download karo"],
 };
 const PULSE_MS = 45000;
 
@@ -88,6 +90,10 @@ function Dashboard({ onLogout }) {
 
   const [view, setView] = useState("dash");
   const [status, setStatus] = useState("pending");
+  const [cat, setCat] = useState("");
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState({ total: 0, pages: 1 });
+  const [counts, setCounts] = useState(null);
   const [q, setQ] = useState("");
   const [dq, setDq] = useState("");
   const [list, setList] = useState(null);
@@ -125,33 +131,53 @@ function Dashboard({ onLogout }) {
   const go = useCallback((v, st) => {
     setView(v);
     if (st) setStatus(st);
+    setCat("");
+    setPage(1);
     setMoreOpen(false);
     window.scrollTo(0, 0);
   }, []);
+
+  const changeStatus = (k) => { setStatus(k); setCat(""); setPage(1); };
+  const changeCat = (slug) => { setCat(slug); setPage(1); };
+  const goPage = (p) => { setPage(p); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   // search me har akshar par request nahi, 300ms ruk kar
   useEffect(() => {
     const id = setTimeout(() => setDq(q.trim()), 300);
     return () => clearTimeout(id);
   }, [q]);
+  useEffect(() => { setPage(1); }, [dq]);
 
-  // filter ya search badle to list saaf
+  // filter, search ya page badle to list saaf
   useEffect(() => {
     setList(null);
     setOpenId(null);
-  }, [view, status, dq]);
+  }, [view, status, dq, cat, page]);
 
   const load = useCallback(() => {
     if (view !== "workers") return;
     const id = ++reqId.current;
     const st = status === "all" ? "" : status;
-    adminCall(`/workers?status=${st}&q=${encodeURIComponent(dq)}`)
-      .then((r) => id === reqId.current && setList(r))
+    adminCall(`/workers?status=${st}&q=${encodeURIComponent(dq)}&category=${cat}&page=${page}`)
+      .then((r) => {
+        if (id !== reqId.current) return;
+        if (r.items.length === 0 && page > 1) { setPage((p) => p - 1); return; } // aakhri page khali ho gaya
+        setList(r.items);
+        setMeta({ total: r.total, pages: r.pages });
+      })
       .catch(handleErr);
-  }, [view, status, dq, handleErr]);
+  }, [view, status, dq, cat, page, handleErr]);
 
   useEffect(load, [load]);
   useEffect(() => { loadRef.current = load; });
+
+  const loadCounts = useCallback(() => {
+    if (view !== "workers") return;
+    const st = status === "all" ? "" : status;
+    adminCall(`/worker-counts?status=${st}`).then(setCounts).catch(handleErr);
+  }, [view, status, handleErr]);
+
+  useEffect(loadCounts, [loadCounts]);
 
   // Naya worker request ya shikayat aaye to popup (har 45 sec, sirf jab tab dikh raha ho)
   useEffect(() => {
@@ -216,7 +242,7 @@ function Dashboard({ onLogout }) {
     };
   }, [overlayOpen]);
 
-  const done = () => { load(); refreshStats(); };
+  const done = () => { load(); loadCounts(); refreshStats(); };
 
   // spec = [popup ka rang, heading, message]
   const act = async (x, action, spec, body) => {
@@ -302,11 +328,13 @@ function Dashboard({ onLogout }) {
         ]
       : []),
     { key: "qr", label: "QR aur posters", icon: "qr" },
+    ...(isSuper ? [{ key: "backup", label: "Backup / Export", icon: "download" }] : []),
   ];
   const all = [...primary, ...more];
   const moreActive = more.some((n) => n.key === view);
   const roleText = isSuper ? "Super Admin" : "Town Admin";
   const [title, subtitle] = TITLES[view];
+  const filteredView = !!(dq || cat);
 
   return (
     <div className="adm">
@@ -361,13 +389,14 @@ function Dashboard({ onLogout }) {
             {view === "cats" && isSuper && <CategoryManager onError={handleErr} />}
             {view === "banners" && isSuper && <BannerManager onError={handleErr} />}
             {view === "qr" && <QrManager onError={handleErr} />}
+            {view === "backup" && isSuper && <BackupPanel onError={handleErr} />}
 
             {view === "workers" && (
               <>
                 <div className="toolbar">
                   <div className="tabs">
                     {STATUS_TABS.map(([k, label]) => (
-                      <button key={k} className={`tab ${status === k ? "on" : ""}`} onClick={() => setStatus(k)}>{label}</button>
+                      <button key={k} className={`tab ${status === k ? "on" : ""}`} onClick={() => changeStatus(k)}>{label}</button>
                     ))}
                   </div>
                   <label className="searchbox">
@@ -376,12 +405,29 @@ function Dashboard({ onLogout }) {
                   </label>
                 </div>
 
+                {counts && counts.categories.length > 0 && (
+                  <div className="catbar">
+                    <button className={`gc ${cat === "" ? "on" : ""}`} onClick={() => changeCat("")}>
+                      Sab <em>{counts.total}</em>
+                    </button>
+                    {counts.categories.map((c) => (
+                      <button key={c.slug} className={`gc ${cat === c.slug ? "on" : ""}`} onClick={() => changeCat(c.slug)}>
+                        {c.icon} {c.name_hi} <em>{c.n}</em>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {list && meta.total > 0 && <p className="resline">{meta.total} workers</p>}
+
                 {!list && (
                   <div className="wlist" aria-hidden="true">
                     {[0, 1, 2].map((i) => <div key={i} className="wr skelrow" />)}
                   </div>
                 )}
-                {list && list.length === 0 && <div className="empty">{EMPTY_TEXT[status]}</div>}
+                {list && list.length === 0 && (
+                  <div className="empty">{filteredView ? "Is khoj me koi nahi mila." : EMPTY_TEXT[status]}</div>
+                )}
 
                 {list && list.length > 0 && (
                   <div className="wlist">
@@ -492,6 +538,14 @@ function Dashboard({ onLogout }) {
                     })}
                   </div>
                 )}
+
+                {meta.pages > 1 && (
+                  <div className="pager">
+                    <button className="rbtn" disabled={page <= 1} onClick={() => goPage(page - 1)}>← Pichla</button>
+                    <span>{page} / {meta.pages}</span>
+                    <button className="rbtn" disabled={page >= meta.pages} onClick={() => goPage(page + 1)}>Agla →</button>
+                  </div>
+                )}
               </>
             )}
           </main>
@@ -573,7 +627,7 @@ function Dashboard({ onLogout }) {
   );
 }
 
-export default function Admin()  {
+export default function Admin() {
   const [loggedIn, setLoggedIn] = useState(!!localStorage.getItem("adminToken"));
   const logout = useCallback(() => {
     localStorage.removeItem("adminToken");

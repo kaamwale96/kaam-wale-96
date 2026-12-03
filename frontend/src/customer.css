@@ -228,3 +228,66 @@
 @media (prefers-reduced-motion: reduce) {
   .cx *, .cx *::before, .cx *::after { animation: none !important; transition: none !important; }
 }
+/* ---------- Compact categories ---------- */
+.cx .cgrid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (min-width: 480px) { .cx .cgrid { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 680px) { .cx .cgrid { grid-template-columns: repeat(5, 1fr); } }
+.cx .cgrid .cat { min-height: 76px; padding: 8px 4px; gap: 4px; border-radius: 14px; font-size: 13.5px; font-weight: 700; line-height: 1.2; }
+.cx .cgrid .cat .icon { width: 36px; height: 36px; font-size: 19px; }
+.cx .cgrid .cat > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cx .cgrid .cat.skel { min-height: 76px; }
+.cx .group { margin: 18px 0 8px; font-size: 16px; }
+
+/* ---------- Group chips (scroll hone wale) ---------- */
+.cx .gbar { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; margin: 4px -2px 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.cx .gbar::-webkit-scrollbar { display: none; }
+.cx .gchip {
+  flex: 0 0 auto; min-height: 38px; padding: 6px 14px; display: inline-flex; align-items: center; white-space: nowrap;
+  border: 2px solid var(--line); border-radius: 99px; background: #fff; color: var(--ink);
+  font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.cx .gchip.on { background: var(--green); border-color: var(--green); color: #fff; }
+.cx .gchip.alt { border-style: dashed; color: var(--green); }
+.cx .shopbar { background: var(--gold-l); border: 1px solid #efd283; border-radius: var(--r-md); padding: 10px 12px 2px; margin: 6px 0 12px; }
+.cx .shopbar-t { font-size: 14px; font-weight: 700; color: #5b4300; margin-bottom: 2px; }
+
+/* ---------- Splash (QR se aate waqt) ---------- */
+.cx .splash { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 60px 16px; text-align: center; color: var(--muted); }
+.cx .splash b { font-size: 22px; color: var(--ink); }
+.cx .splash .logo.big { width: 64px; height: 64px; font-size: 32px; border-radius: 20px; }
+.cx .splash .slow { color: #8a5a00; font-weight: 600; }
+.cx .spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--green); animation: cxspin 0.8s linear infinite; }
+@keyframes cxspin { to { transform: rotate(360deg); } }
+
+/* ---------- App install button ---------- */
+.cx .app { padding-bottom: 96px; }
+.cx .pwa-wrap {
+  position: fixed; z-index: 900; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  width: min(92%, 420px); display: flex; align-items: center; gap: 8px;
+}
+.cx .pwa-btn {
+  flex: 1; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px;
+  border: 0; border-radius: 18px; background: var(--green); color: #fff; font: inherit; text-align: left; cursor: pointer;
+  animation: pwaPulse 2.2s ease-in-out infinite;
+}
+.cx .pwa-ico { width: 40px; height: 40px; flex: 0 0 auto; border-radius: 12px; background: var(--gold); display: grid; place-items: center; font-size: 22px; }
+.cx .pwa-txt { display: flex; flex-direction: column; line-height: 1.25; }
+.cx .pwa-txt b { font-size: 17px; }
+.cx .pwa-txt small { font-size: 13px; opacity: 0.9; }
+.cx .pwa-x {
+  flex: 0 0 auto; width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.96);
+  color: #444; font-size: 22px; line-height: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); cursor: pointer;
+}
+@keyframes pwaPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 8px 22px rgba(11, 107, 58, 0.35), 0 0 0 0 rgba(242, 169, 0, 0.6); }
+  50% { transform: scale(1.03); box-shadow: 0 10px 26px rgba(11, 107, 58, 0.4), 0 0 0 10px rgba(242, 169, 0, 0); }
+}
+.cx .pwa-sheet-wrap { position: fixed; inset: 0; z-index: 950; }
+.cx .pwa-overlay { position: absolute; inset: 0; background: rgba(15, 25, 20, 0.5); }
+.cx .pwa-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 22px 22px 0 0;
+  padding: 18px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+.cx .pwa-sheet h3 { font-size: 20px; margin-bottom: 8px; }
+.cx .pwa-sheet ol { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
