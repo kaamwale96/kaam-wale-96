@@ -93,9 +93,9 @@ export default function BannerManager({ onError }) {
         {f.type === "ad" && (
           <>
             <p className="lbl">Ad ki photo (chahiye ho to)</p>
-            
-              <PhotoPicker admin camera={false} folder="banners" maxSide={1200} hint="विज्ञापन की फोटो: चौड़ी (लगभग 3:1, जैसे 1200×400), साफ़ लिखावट वाली। JPG, PNG या WEBP।" value={f.image} onChange={(p) => setF({ ...f, image: p })} />
-              
+
+            <PhotoPicker admin camera={false} folder="banners" maxSide={1200} hint="विज्ञापन की फोटो: चौड़ी (लगभग 3:1, जैसे 1200×400), साफ़ लिखावट वाली। JPG, PNG या WEBP।" value={f.image} onChange={(p) => setF({ ...f, image: p })} />
+
           </>
         )}
 
@@ -124,6 +124,8 @@ export default function BannerManager({ onError }) {
           Ad par "विज्ञापन" ka tag apne aap lagta hai. Ek jagah par ek hi banner dikhta hai (jo pehle aaya). Tareekh khali chhodo to hamesha chalega.
         </p>
       </form>
+      <p className="hint">Aap admin login me ho to aapke apne views aur click gine nahi jate. Test ke liye site ko incognito me kholo.</p>
+      <button className="mini" onClick={load}>Numbers refresh karo</button>
 
       {!list && <p className="msg">Load ho raha hai...</p>}
       {list && list.length === 0 && <p className="msg">Abhi koi banner nahi</p>}
@@ -135,7 +137,17 @@ export default function BannerManager({ onError }) {
             <div className="dim">
               {PLACE[b.placement]} {b.isActive ? "" : "· BAND"}
               {b.endsAt && ` · ${toDateInput(b.endsAt)} tak`}
-              {b.type === "ad" && ` · ${b.clicks} click`}
+
+            </div>
+            <div className="ad-stats">
+              <span><b>{b.views || 0}</b> baar dikha</span>
+              {b.linkUrl && (
+                <>
+                  <span><b>{b.clicks || 0}</b> click</span>
+                  <span><b>{b.uniqueClicks || 0}</b> alag log</span>
+                  {b.views > 0 && <span>{((b.clicks / b.views) * 100).toFixed(1)}% click rate</span>}
+                </>
+              )}
             </div>
           </div>
           <div className="cbtns">

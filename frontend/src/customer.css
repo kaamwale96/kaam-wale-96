@@ -291,3 +291,91 @@
 }
 .cx .pwa-sheet h3 { font-size: 20px; margin-bottom: 8px; }
 .cx .pwa-sheet ol { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+/* ---------- Top-right "जुड़ें" button ---------- */
+.cx .top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cx .brand { min-width: 0; }
+.cx .join-top {
+  position: relative; overflow: hidden; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 46px; padding: 5px 16px 5px 6px; border-radius: 99px;
+  background: var(--gold); color: #3d2a00; text-decoration: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  animation: jtRing 2.2s ease-out infinite;
+}
+.cx .join-top:active { transform: scale(0.97); }
+.cx .jt-ico {
+  width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--green);
+  display: grid; place-items: center; font-size: 24px; line-height: 1; font-weight: 800;
+}
+.cx .jt-txt { display: flex; flex-direction: column; line-height: 1.1; }
+.cx .jt-txt b { font-size: 17px; font-weight: 800; }
+.cx .jt-txt small { font-size: 11px; font-weight: 700; opacity: 0.8; }
+.cx .join-top::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.7), transparent);
+  transform: skewX(-20deg); animation: jtShine 3.6s ease-in-out infinite;
+}
+@keyframes jtRing {
+  0% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), 0 0 0 0 rgba(255, 255, 255, 0.75); }
+  70%, 100% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), 0 0 0 14px rgba(255, 255, 255, 0); }
+}
+@keyframes jtShine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+@media (max-width: 360px) {
+  .cx .brand { font-size: 19px; }
+  .cx .logo { width: 32px; height: 32px; }
+  .cx .jt-txt small { display: none; }
+}
+
+/* ---------- Neeche ka "जुड़ें" card ---------- */
+.cx .join-card {
+  position: relative; overflow: hidden; margin: 18px 0 8px; padding: 20px 18px 18px;
+  border-radius: 22px; color: #fff;
+  background: linear-gradient(135deg, #07502b 0%, #0b6b3a 50%, #14975a 100%);
+  background-size: 220% 220%;
+  box-shadow: 0 12px 30px rgba(11, 107, 58, 0.35);
+  opacity: 0; transform: translateY(26px) scale(0.98);
+}
+.cx .join-card.in {
+  opacity: 1; transform: none;
+  transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  animation: jcGlow 7s ease-in-out infinite 0.6s;
+}
+.cx .join-card::before {
+  content: ""; position: absolute; top: -50px; right: -40px; width: 170px; height: 170px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 169, 0, 0.55), rgba(242, 169, 0, 0) 70%); pointer-events: none;
+}
+.cx .jc-head { position: relative; display: flex; align-items: center; gap: 14px; }
+.cx .jc-bob {
+  flex: 0 0 auto; width: 62px; height: 62px; border-radius: 20px; font-size: 34px;
+  background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.3);
+  display: grid; place-items: center; animation: jcBob 2.4s ease-in-out infinite;
+}
+.cx .join-card h2 { font-size: 23px; font-weight: 800; line-height: 1.2; margin: 0; }
+.cx .join-card p { font-size: 15px; line-height: 1.4; opacity: 0.93; margin: 4px 0 0; }
+.cx .jc-perks { position: relative; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 16px; padding: 0; }
+.cx .jc-perks li {
+  padding: 3px 12px; border-radius: 99px; font-size: 13.5px; font-weight: 700;
+  background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.cx .jc-btn {
+  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 60px; border-radius: 16px; text-decoration: none;
+  background: linear-gradient(180deg, #ffc93c, #f2a900); color: #3d2a00; font-size: 20px; font-weight: 800;
+  box-shadow: 0 6px 0 #b97f00, 0 12px 22px rgba(0, 0, 0, 0.25);
+  animation: jcPulse 2s ease-out infinite;
+}
+.cx .jc-btn::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  transform: skewX(-20deg); animation: jtShine 3.2s ease-in-out infinite;
+}
+.cx .jc-btn:active { transform: translateY(4px); }
+.cx .jc-arrow { font-style: normal; font-size: 24px; display: inline-block; animation: jcNudge 1.2s ease-in-out infinite; }
+
+@keyframes jcGlow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes jcBob { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-6px) rotate(5deg); } }
+@keyframes jcNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(7px); } }
+@keyframes jcPulse {
+  0% { box-shadow: 0 6px 0 #b97f00, 0 12px 22px rgba(0, 0, 0, 0.25), 0 0 0 0 rgba(255, 201, 60, 0.75); }
+  70%, 100% { box-shadow: 0 6px 0 #b97f00, 0 12px 22px rgba(0, 0, 0, 0.25), 0 0 0 18px rgba(255, 201, 60, 0); }
+}

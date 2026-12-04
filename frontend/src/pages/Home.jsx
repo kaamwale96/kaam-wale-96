@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { swr } from "../utils/cache";
 import { DEFAULT_TOWN } from "../config";
 import { t } from "../i18n";
 import { SearchBar, SearchResults } from "../components/Search";
 import BannerSlot from "../components/Banners";
+import JoinCard from "../components/JoinCard";
 
 function readShop() {
   try { return JSON.parse(sessionStorage.getItem("shop")); } catch { return null; }
@@ -33,10 +34,10 @@ export default function Home() {
   const [q, setQ] = useState("");
   const [gsel, setGsel] = useState("");
 
-  const load = () => {
+   const load = () => {
     setFailed(false);
     setCats(null);
-    api(`/categories?live=1&town=${DEFAULT_TOWN}`).then(setCats).catch(() => setFailed(true));
+    swr(`/categories?live=1&town=${DEFAULT_TOWN}`, setCats, () => setFailed(true));
   };
   useEffect(load, []);
 
@@ -108,7 +109,7 @@ export default function Home() {
           ))}
 
           <p className="note">{t("freeLine")}</p>
-          <Link className="join" to="/join">{t("joinCta")}</Link>
+          <JoinCard />
         </>
       )}
     </>

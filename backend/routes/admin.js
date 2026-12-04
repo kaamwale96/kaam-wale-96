@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { clearMemo } from "../utils/cache.js";
 import { rateLimit } from "express-rate-limit";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -16,6 +17,7 @@ import Report from "../models/Report.js";
 import Banner from "../models/Banner.js";
 import adminAuth from "../middleware/adminAuth.js";
 import requireRole from "../middleware/requireRole.js";
+import AdClick from "../models/AdClick.js";
 import { PHONE_RE, RATE_UNITS, SLUG_RE, escapeRe, parseRate, cleanLink } from "../utils/validators.js";
 import { cleanImage, cloudinaryReady, destroyImage, isImageBuffer, uploadImage } from "../utils/cloudinary.js";
 
@@ -43,6 +45,10 @@ router.post("/login", loginLimiter, async (req, res) => {
 
 // Neeche ke sab routes login ke peeche
 router.use(adminAuth);
+router.use((req, res, next) => {
+  if (req.method !== "GET") res.on("finish", clearMemo);
+  next();
+});
 
 // townAdmin sirf apne town ke workers dekh/badal sakta hai
 const scope = (req) => (req.admin.role === "townAdmin" ? { townId: req.admin.townId } : {});
@@ -357,6 +363,7 @@ router.delete("/banners/:id", requireRole("superAdmin"), async (req, res) => {
   const bn = await Banner.findById(req.params.id);
   if (!bn) return res.status(404).json({ msg: "Banner nahi mila" });
   await Banner.deleteOne({ _id: bn._id });
+  await AdClick.deleteMany({ bannerId: bn._id });
   destroyImage(bn.image?.publicId);
   res.json({ ok: true });
 });
@@ -473,7 +480,7 @@ router.post("/sources", async (req, res) => {
 
 router.get("/sources", async (req, res) => {
   const [sources, visits, events] = await Promise.all([
-    Source.find().sort({ createdAt: -1 }).lean(),
+   Source.find().sort({ createdAt: -1 }).limit(1000).lean(),
     Visit.aggregate([{ $match: { src: { $ne: null } } }, { $group: { _id: "$src", scans: { $sum: 1 } } }]),
     Event.aggregate([
       { $match: { src: { $ne: null } } },

@@ -9,11 +9,12 @@ import InstallPrompt from "./components/InstallPrompt";
 import Home from "./pages/Home";
 import CategoryPage from "./pages/CategoryPage";
 import WorkerPage from "./pages/WorkerPage";
-import Join from "./pages/Join";
+
 import Help from "./pages/Help";
 
 // Admin ka code sirf tab download hota hai jab admin page khule (customer ka page halka rehta hai)
 const Admin = lazy(() => import("./pages/Admin"));
+const Join = lazy(() => import("./pages/Join"));
 
 const SRC_RE = /^[a-z0-9-]{1,50}$/;
 
@@ -45,7 +46,7 @@ function runEntry() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ vid: getVid(), src, page: window.location.pathname.slice(0, 30) }),
-        }).catch(() => {});
+        }).catch(() => { });
       }
     }
 
@@ -133,11 +134,22 @@ export default function App() {
   return (
     <div className="shell cx">
       <div className="app">
-        <header className="top">
-          <Link to="/" className="brand">
-            <span className="logo" aria-hidden="true">🛠️</span>
-            {APP_NAME}
-          </Link>
+                <header className="top">
+          <div className="top-row">
+            <Link to="/" className="brand">
+              <span className="logo" aria-hidden="true">🛠️</span>
+              {APP_NAME}
+            </Link>
+            {pathname !== "/join" && (
+              <Link to="/join" className="join-top" aria-label={t("joinCta")}>
+                <span className="jt-ico" aria-hidden="true">+</span>
+                <span className="jt-txt">
+                  <b>{t("joinTop")}</b>
+                  <small>{t("joinTopSub")}</small>
+                </span>
+              </Link>
+            )}
+          </div>
           <p>{t("tagline")}</p>
         </header>
         <BannerSlot placement="top" />
@@ -145,14 +157,16 @@ export default function App() {
           {entering ? (
             <Splash />
           ) : (
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/kaam/:slug" element={<CategoryRoute />} />
-              <Route path="/worker/:id" element={<WorkerPage />} />
-              <Route path="/join" element={<Join />} />
-              <Route path="/help" element={<Help />} />
-              <Route path="*" element={<p className="msg">पेज नहीं मिला</p>} />
-            </Routes>
+            <Suspense fallback={<p className="msg">{t("loading")}</p>}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/kaam/:slug" element={<CategoryRoute />} />
+                <Route path="/worker/:id" element={<WorkerPage />} />
+                <Route path="/join" element={<Join />} />
+                <Route path="/help" element={<Help />} />
+                <Route path="*" element={<p className="msg">पेज नहीं मिला</p>} />
+              </Routes>
+            </Suspense>
           )}
         </main>
         <footer className="foot">

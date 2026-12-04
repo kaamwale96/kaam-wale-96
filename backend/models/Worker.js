@@ -37,7 +37,10 @@ const workerSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-workerSchema.index({ townId: 1, status: 1, categories: 1 });
+workerSchema.index({ townId: 1, status: 1, categories: 1, isAvailable: -1, createdAt: -1 }); // public list (kaam ke saath)
+workerSchema.index({ townId: 1, status: 1, isAvailable: -1, createdAt: -1 }); // public list (bina kaam)
+workerSchema.index({ status: 1, createdAt: -1 }); // admin list
+workerSchema.index({ townId: 1, status: 1, createdAt: -1 }); // town admin list
 workerSchema.index({ location: "2dsphere" });
 
 export default mongoose.model("Worker", workerSchema);

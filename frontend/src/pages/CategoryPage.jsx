@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-
+import { swr } from "../utils/cache";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { DEFAULT_TOWN } from "../config";
@@ -22,8 +22,11 @@ export default function CategoryPage({ slug }) {
     api(`/workers?town=${DEFAULT_TOWN}&category=${slug}&page=${p}${area ? `&area=${area}` : ""}`);
 
   useEffect(() => {
-    api("/categories").then((cats) => setCat(cats.find((c) => c.slug === slug) || null)).catch(() => { });
-    api(`/areas?town=${DEFAULT_TOWN}`).then(setAreas).catch(() => { });
+    swr("/categories", (cats) => {
+      setAllCats(cats);
+      setCat(cats.find((c) => c.slug === slug) || null);
+    });
+    swr(`/areas?town=${DEFAULT_TOWN}`, setAreas);
   }, [slug]);
 
   const load = () => {

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { memo } from "../utils/cache.js";
 import { rateLimit } from "express-rate-limit";
 import mongoose from "mongoose";
 import Town from "../models/Town.js";
@@ -10,6 +11,7 @@ import Source from "../models/Source.js";
 import Event from "../models/Event.js";
 import Report from "../models/Report.js";
 import Banner from "../models/Banner.js";
+import AdClick from "../models/AdClick.js";
 import { PHONE_RE, REPORT_TYPES, EVENT_TYPES, SLUG_RE, escapeRe, parseRate } from "../utils/validators.js";
 
 const router = Router();
@@ -21,14 +23,20 @@ const registerLimiter = limiter(24 * 60 * 60 * 1000, 5, "Aaj ki limit poori ho g
 const reportLimiter = limiter(60 * 60 * 1000, 5, "Aapne kaafi shikayat bhej di hain, thodi der baad try karein");
 const visitLimiter = limiter(60 * 1000, 30);
 const eventLimiter = limiter(60 * 1000, 60);
-const searchLimiter = limiter(60 * 1000, 60);
+const searchLimiter = limiter(60 * 1000, 180);
 
 const PUBLIC_FIELDS = "name phone headline categories areaId experience rate isAvailable isVerified isFeatured photo";
 const withRefs = (q) => q.populate("categories", "name_hi name_en slug icon").populate("areaId", "name");
 
-const getTown = (slug) =>
-  Town.findOne({ slug: String(slug || process.env.DEFAULT_TOWN).toLowerCase(), isActive: true });
+const getTown = (slug) => {
+  const s = String(slug || process.env.DEFAULT_TOWN).toLowerCase();
+  if (!SLUG_RE.test(s)) return Promise.resolve(null);
+  return memo(`town:${s}`, 60000, () => Town.findOne({ slug: s, isActive: true }).lean());
+};
 
+// kin categories me abhi approved worker hain (30 second ke liye yaad rakho)
+const liveCatIds = (townId) =>
+  memo(`live:${townId}`, 30000, () => Worker.distinct("categories", { status: "approved", townId }));
 const cleanSrc = (v) => {
   const s = String(v || "").toLowerCase();
   return SLUG_RE.test(s) ? s : null;
@@ -38,21 +46,25 @@ const cleanSrc = (v) => {
 // /categories            -> sab active (join form ke liye)
 // /categories?live=1     -> sirf wahi jinme approved worker hain (home page ke liye)
 router.get("/categories", async (req, res) => {
-  const filter = { isActive: true };
   if (req.query.live) {
     const town = await getTown(req.query.town);
-    const ids = town ? await Worker.distinct("categories", { status: "approved", townId: town._id }) : [];
-    filter._id = { $in: ids };
+    if (!town) return res.json([]);
+    res.set("Cache-Control", "public, max-age=10, stale-while-revalidate=30");
+    const list = await memo(`cats:live:${town._id}`, 15000, async () => {
+      const ids = await liveCatIds(town._id);
+      return Category.find({ isActive: true, _id: { $in: ids } }).sort("order").lean();
+    });
+    return res.json(list);
   }
-  res.json(await Category.find(filter).sort("order").lean());
+  // admin ke forms yahi mangte hain, isliye isme browser cache nahi
+  res.json(await Category.find({ isActive: true }).sort("order").lean());
 });
 
 router.get("/areas", async (req, res) => {
   const town = await getTown(req.query.town);
   if (!town) return res.json([]);
-  res.json(await Area.find({ townId: town._id }).sort("name").lean());
+  res.json(await memo(`areas:${town._id}`, 60000, () => Area.find({ townId: town._id }).sort("name").lean()));
 });
-
 // Approved workers (public list)
 router.get("/workers", async (req, res) => {
   const town = await getTown(req.query.town);
@@ -81,6 +93,7 @@ router.get("/workers", async (req, res) => {
       .lean(),
     Worker.countDocuments(filter),
   ]);
+    res.set("Cache-Control", "public, max-age=15, stale-while-revalidate=45");
 
   res.json({ items, total, page, pages: Math.ceil(total / limit) });
 });
@@ -100,7 +113,7 @@ router.get("/search", searchLimiter, async (req, res) => {
   if (q.length < 2 || !town) return res.json({ categories: [], workers: [] });
 
   const re = new RegExp(escapeRe(q), "i");
-  const liveIds = await Worker.distinct("categories", { status: "approved", townId: town._id });
+ const liveIds = await liveCatIds(town._id);
 
   const categories = await Category.find({
     isActive: true,
@@ -188,9 +201,27 @@ router.post("/visit", visitLimiter, async (req, res) => {
 router.post("/event", eventLimiter, async (req, res) => {
   const { type, workerId, bannerId } = req.body;
 
-  if (type === "ad") {
+  // Ad: dikha (ad_view) ya click hua (ad)
+  if (type === "ad" || type === "ad_view") {
     if (!mongoose.isValidObjectId(bannerId)) return res.status(400).json({ ok: false });
-    await Banner.updateOne({ _id: bannerId }, { $inc: { clicks: 1 } });
+
+    if (type === "ad_view") {
+      await Banner.updateOne({ _id: bannerId }, { $inc: { views: 1 } });
+      return res.json({ ok: true });
+    }
+
+    const r = await Banner.updateOne({ _id: bannerId }, { $inc: { clicks: 1 } });
+    if (!r.matchedCount) return res.status(404).json({ ok: false });
+
+    const vid = String(req.body.vid || "");
+    if (/^[a-zA-Z0-9-]{8,40}$/.test(vid)) {
+      try {
+        await AdClick.create({ bannerId, vid });
+        await Banner.updateOne({ _id: bannerId }, { $inc: { uniqueClicks: 1 } }); // is browser ka pehla click
+      } catch (e) {
+        if (e.code !== 11000) throw e; // pehle bhi click kar chuka hai, bas kul click badhega
+      }
+    }
     return res.json({ ok: true });
   }
 
@@ -214,17 +245,19 @@ router.post("/reports", reportLimiter, async (req, res) => {
 
 // Site ke message aur ads (sirf chalu aur date ke andar wale)
 router.get("/banners", async (req, res) => {
-  const now = new Date();
-  const list = await Banner.find({
-    isActive: true,
-    $and: [
-      { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
-      { $or: [{ endsAt: null }, { endsAt: { $gte: now } }] },
-    ],
-  })
-    .sort("order")
-    .select("type title text image linkUrl placement")
-    .lean();
+  const list = await memo("banners", 30000, () => {
+    const now = new Date();
+    return Banner.find({
+      isActive: true,
+      $and: [
+        { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
+        { $or: [{ endsAt: null }, { endsAt: { $gte: now } }] },
+      ],
+    })
+      .sort("order")
+      .select("type title text image linkUrl placement")
+      .lean();
+  });
 
   res.set("Cache-Control", "public, max-age=60");
   res.json(list);

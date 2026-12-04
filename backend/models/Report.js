@@ -12,5 +12,6 @@ const reportSchema = new mongoose.Schema(
 );
 
 reportSchema.index({ status: 1, createdAt: -1 });
+reportSchema.index({ workerId: 1 });
 
 export default mongoose.model("Report", reportSchema);

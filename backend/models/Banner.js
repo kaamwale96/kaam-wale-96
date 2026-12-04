@@ -12,6 +12,8 @@ const bannerSchema = new mongoose.Schema(
     startsAt: { type: Date },
     endsAt: { type: Date },
     clicks: { type: Number, default: 0 },
+    views: { type: Number, default: 0 },
+    uniqueClicks: { type: Number, default: 0 },
     order: { type: Number, default: 0 },
   },
   { timestamps: true }
